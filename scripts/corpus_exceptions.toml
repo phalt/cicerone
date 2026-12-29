@@ -1,0 +1,10 @@
+# What scripts/corpus.py accepts. Each entry needs a reason.
+
+[unreadable]
+# Documents that are not JSON or YAML
+
+[untyped]
+# "Object.key" that no OpenAPI version defines for that object
+
+[broken_refs]
+# Documents with a $ref whose target is missing, or is an object of another type
