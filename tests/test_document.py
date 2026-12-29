@@ -113,6 +113,7 @@ def test_nullable(schema: typing.Any, expected: bool) -> None:
         ("#/components/responses/R", "is a Response, not a Schema"),
         ("#/components/schemas/A/x-n", "is not a Schema"),
         ("#/tags/7", "does not exist"),
+        ("#/info/title/x", "does not exist"),
         ("#/tags/one", "does not exist"),
         ("#/components/schemas/Loop", "is a loop"),
         ("#name", "points to an anchor"),

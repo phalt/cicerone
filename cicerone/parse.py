@@ -87,10 +87,7 @@ def _check_version(data: typing.Any) -> None:
 
 def _parse(source: typing.Any, strict: bool) -> document.OpenAPI:
     _check_version(source)
-    try:
-        spec, _, removed = repair.validate(document.OpenAPI, source)
-    except RecursionError as error:
-        raise errors.ParseError("The document has too many levels, or contains itself") from error
+    spec, _, removed = repair.validate(document.OpenAPI, source)
     spec._removed.extend(removed)
     if strict and spec.problems:
         raise errors.ParseError(f"The document has {len(spec.problems)} problems", spec.problems)

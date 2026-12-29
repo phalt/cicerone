@@ -102,8 +102,6 @@ def load(text: str) -> typing.Any:
     except (ValueError, LookupError, TypeError, AttributeError) as error:
         # A tag with a wrong value, such as `!!int abc`
         raise yaml.YAMLError(f"a value does not fit its tag: {error}") from error
-    except RecursionError as error:
-        raise yaml.YAMLError("it has too many levels") from error
 
 
 YAMLError = yaml.YAMLError

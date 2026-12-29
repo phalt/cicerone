@@ -29,6 +29,12 @@ _SECTIONS: dict[type[models.Node], str] = {
 }
 
 
+def _at(data: typing.Any, location: pointers.Location) -> typing.Any:
+    for part in location:
+        data = data[part]
+    return data
+
+
 class _Combiner:
     def __init__(self, root: dict[str, typing.Any], path: pathlib.Path, load: typing.Callable[[str], typing.Any]):
         self.root = root
@@ -45,20 +51,15 @@ class _Combiner:
         """Change the references in ``data``. ``node`` is the same part of the document, from the file ``path``."""
         for location, child in pointers.walk(node):
             ref = pointers.ref_of(child)
-            if ref is None and not isinstance(child, models.Discriminator):
-                continue
             if path == self.path and location in self.placed:
                 continue
-            target = data
-            for part in location:
-                target = target[part]
             if ref is not None:
-                target["$ref"] = self.move(ref, type(child), path)
+                _at(data, location)["$ref"] = self.move(ref, type(child), path)
             elif isinstance(child, models.Discriminator):
                 for name, mapped in child.mapping.items():
                     # A value can also be the name of a component
                     if "#" in mapped or "/" in mapped or "." in mapped:
-                        target["mapping"][name] = self.move(mapped, models.Schema, path)
+                        _at(data, location)["mapping"][name] = self.move(mapped, models.Schema, path)
 
     def place(self, components: models.Components) -> None:
         """Replace ``User: {$ref: User.yaml}`` with the target, so that the component keeps its name."""
@@ -110,9 +111,9 @@ class _Combiner:
         except (LookupError, TypeError, ValueError, OSError, errors.ParseError):
             return ref
 
+        # Both are valid here, because combine() removed what is wrong
         components = self.root.setdefault("components", {})
-        if not isinstance(components, dict) or not isinstance(components.setdefault(section, {}), dict):
-            return ref
+        components.setdefault(section, {})
         wanted = pointers.split(fragment)[-1] if fragment.strip("/") else file.name.split(".")[0]
         # Component names can have only these characters
         wanted = re.sub(r"[^A-Za-z0-9._-]", "_", wanted)

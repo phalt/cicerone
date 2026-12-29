@@ -255,9 +255,10 @@ def test_yaml_values_that_cannot_be_read(value: str) -> None:
 
 
 def test_too_many_levels() -> None:
-    schema: dict[str, typing.Any] = {}
+    schema: dict[str, typing.Any] = {"example": []}
     for _ in range(400):
-        schema = {"items": schema}
+        schema["example"] = [schema["example"]]
+        schema = {"items": schema, "example": schema["example"]}
     source = document(components={"schemas": {"A": schema}})
     spec = cicerone.parse_dict(source)
     assert spec.problems

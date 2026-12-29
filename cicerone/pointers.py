@@ -39,6 +39,16 @@ def field_names(model: type[models.Node]) -> dict[str, str]:
     return {field.alias or name: name for name, field in model.model_fields.items()}
 
 
+@functools.cache
+def _typed_fields(model: type[models.Node]) -> list[tuple[str, str]]:
+    """The fields that can have objects of cicerone. The others have free data, such as an example."""
+    return [
+        (field.alias or name, name)
+        for name, field in model.model_fields.items()
+        if "typing.Any" not in str(field.annotation)
+    ]
+
+
 def gaps(removed: typing.Iterable[Location]) -> Gaps:
     """The list items that the parser removed. Without them, the items after them have the wrong index."""
     found: Gaps = {}
@@ -75,8 +85,7 @@ def walk(
     gaps = gaps or {}
     if isinstance(value, models.Node):
         yield location, value
-        names = field_names(type(value))
-        for alias, name in names.items():
+        for alias, name in _typed_fields(type(value)):
             child = getattr(value, name)
             if child and isinstance(child, models.Node | dict | list):
                 yield from walk(child, gaps, location if alias == _ENTRIES else (*location, alias))
