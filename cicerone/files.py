@@ -37,12 +37,17 @@ class _Combiner:
         self.loaded: dict[pathlib.Path, typing.Any] = {}
         # The new reference for each target that is already in the document
         self.moved: dict[tuple[pathlib.Path, str, str], str] = {}
+        # The names of the components that are only a reference to another file
+        self.names: dict[tuple[pathlib.Path, str, str], str] = {}
+        self.placed: set[pointers.Location] = set()
 
     def fix(self, node: models.Node, data: typing.Any, path: pathlib.Path) -> None:
         """Change the references in ``data``. ``node`` is the same part of the document, from the file ``path``."""
         for location, child in pointers.walk(node):
-            ref = getattr(child, "ref", None)
+            ref = pointers.ref_of(child)
             if ref is None and not isinstance(child, models.Discriminator):
+                continue
+            if path == self.path and location in self.placed:
                 continue
             target = data
             for part in location:
@@ -55,18 +60,43 @@ class _Combiner:
                     if "#" in mapped or "/" in mapped or "." in mapped:
                         target["mapping"][name] = self.move(mapped, models.Schema, path)
 
+    def place(self, components: models.Components) -> None:
+        """Replace ``User: {$ref: User.yaml}`` with the target, so that the component keeps its name."""
+        whole = [
+            (location, child, ref)
+            for location, child in pointers.walk(components)
+            if len(location) == 2 and (ref := pointers.ref_of(child)) is not None and len(child.model_fields_set) == 1
+        ]
+        # First all names, because a target can refer to the next component
+        for location, child, ref in whole:
+            if (file := self.find(ref, self.path)) and file != self.path:
+                key = (file, ref.partition("#")[2], _SECTIONS[type(child)])
+                self.names.setdefault(key, str(location[1]))
+        for _, child, ref in whole:
+            self.move(ref, type(child), self.path)
+
+    def find(self, ref: str, path: pathlib.Path) -> pathlib.Path | None:
+        """The file that a reference in the file ``path`` points to. None if cicerone does not load it."""
+        name, _, fragment = ref.partition("#")
+        try:
+            parts = parse.urlsplit(name)
+            file = (path.parent / parse.unquote(name)).resolve() if name else path
+            # `#User` is an anchor, not a pointer
+            if parts.scheme or parts.netloc or not (fragment == "" or fragment.startswith("/")):
+                return None
+            # resolve() follows symbolic links, so a link cannot leave the folder
+            return file if file.is_relative_to(self.path.parent) and file.is_file() else None
+        except (OSError, ValueError):
+            return None
+
     def move(self, ref: str, type_: type[models.Node], path: pathlib.Path) -> str:
         """Put the target of a reference in the document. Returns the reference to it."""
-        name, _, fragment = ref.partition("#")
-        parts = parse.urlsplit(name)
-        if parts.scheme or parts.netloc:
+        file = self.find(ref, path)
+        if file is None:
             return ref
-        file = (path.parent / parse.unquote(name)).resolve() if name else path
+        fragment = ref.partition("#")[2]
         if file == self.path:
             return f"#{fragment}"
-        # resolve() follows symbolic links, so a link cannot leave the folder
-        if not file.is_relative_to(self.path.parent) or not file.is_file():
-            return ref
         section = _SECTIONS[type_]
         key = (file, fragment, section)
         if key in self.moved:
@@ -76,7 +106,7 @@ class _Combiner:
                 self.loaded[file] = self.load(file.read_text(encoding="utf-8-sig"))
             value = self.loaded[file]
             for part in pointers.split(fragment) if fragment else []:
-                value = value[int(part)] if isinstance(value, list) else value[part]
+                value = pointers.item(value, part) if isinstance(value, list) else value[part]
         except (LookupError, TypeError, ValueError, OSError, errors.ParseError):
             return ref
 
@@ -89,8 +119,11 @@ class _Combiner:
         unique, number = wanted, 2
         while unique in components[section]:
             unique, number = f"{wanted}_{number}", number + 1
+        if key in self.names:
+            unique = self.names[key]
+            self.placed.add(("components", section, unique))
         # Before fix(), because the target can refer to itself
-        self.moved[key] = f"#/components/{section}/{unique}"
+        self.moved[key] = pointers.join(("components", section, unique))
         components[section][unique] = value = copy.deepcopy(value)
         # The parser reports a target that is not usable
         with contextlib.suppress(errors.ParseError):
@@ -110,6 +143,7 @@ def combine(
     """
     spec, data, removed = repair.validate(document.OpenAPI, copy.deepcopy(root))
     combiner = _Combiner(data, path, load)
+    combiner.place(spec.components)
     combiner.fix(spec, data, combiner.path)
     repair.restore(data, removed)
     return data

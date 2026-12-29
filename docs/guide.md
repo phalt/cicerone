@@ -115,7 +115,7 @@ print(spec.deref(items) is spec.components.schemas["User"])  # => True
 
 `parse_file` follows a `$ref` to another file in the same folder, or below it. The target becomes a component, so the result is one document, and `spec.to_dict()` is the combined document.
 
-Cicerone does not load a URL that is inside a document, or a file outside the folder. Such a reference is in `spec.problems`. It also does not resolve `$anchor`, `$dynamicRef` or a `$ref` to an `$id`.
+Cicerone does not load a URL that is inside a document, or a file outside the folder. Such a reference is in `spec.problems`. It also does not resolve `$anchor`, `$dynamicRef`, or a `$ref` that uses an `$id` or the document's own `$self`.
 
 ## Find mistakes
 
@@ -135,7 +135,7 @@ print(broken.to_dict() == data)  # => True
 
 Each problem has a `pointer`, a `message` and the `value`. With `strict=True`, a document that has problems raises a `ParseError`, and the error has all of them.
 
-This is not a full validator. It finds wrong types, missing fields and broken references.
+This is not a full validator. It finds wrong types, required fields that are missing, and references with no target. It does not check rules between fields, such as a path parameter that is not in its path. A document with more than about 250 schemas inside each other has a problem at that depth.
 
 ## Go through all objects
 

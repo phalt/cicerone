@@ -17,7 +17,7 @@ uv run python scripts/corpus.py                   # every document
 
 Run all three for a change to `cicerone/`. Run the last one after your last edit, not after each edit.
 
-The first run downloads the documents to `/tmp/cicerone-corpus`, which takes much longer than the check. Run it in the background. Later runs use the same files. The commits of both collections are pinned, so a new failure comes from your change.
+The first run downloads the documents to `/tmp/cicerone-corpus`, which takes much longer than the check. Run it in the background. Later runs use the same files, and take about 8 minutes on 4 cores. The commits of both collections are pinned, so a new failure comes from your change.
 
 ## What it proves
 
@@ -27,6 +27,8 @@ The first run downloads the documents to `/tmp/cicerone-corpus`, which takes muc
 | No key without a type, except `x-` keys | A field is missing from a model. One document with a wrong key is a mistake in that document. Three providers with the same key fail the check. |
 | Each `$ref` gives an object of the correct type | A field has the wrong type, or `deref` is wrong |
 | A copy with wrong values in random places still parses, and is still lossless | The repair of mistakes crashes or loses data |
+
+The script reads YAML with cicerone's own loader, so it cannot see a mistake in the loader. `tests/test_yaml.py` covers that. It also does not cover documents in several files: see `tests/test_files.py`.
 
 There are no OpenAPI 3.2 documents in the collections. `tests/conformance` covers 3.2 with the field tables and the examples of the OpenAPI text.
 

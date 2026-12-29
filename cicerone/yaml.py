@@ -56,6 +56,12 @@ def _mapping(loader: yaml.SafeLoader, node: yaml.MappingNode) -> typing.Iterator
         mapping[key.value] = loader.construct_object(value)
 
 
+# JSON has no type for these tags
+_PythonLoader.yaml_constructors = {
+    tag: constructor
+    for tag, constructor in yaml.SafeLoader.yaml_constructors.items()
+    if tag is None or tag.removeprefix(_TAG) not in ("timestamp", "binary", "set", "omap", "pairs")
+}
 _PythonLoader.add_constructor(_TAG + "int", _integer)
 _PythonLoader.add_constructor(_TAG + "float", _float)
 _PythonLoader.add_constructor(_TAG + "map", _mapping)
@@ -78,7 +84,7 @@ def _load(text: str, loader_class: type) -> typing.Any:
         root = loader.get_single_node()
         for version in (_child(root, "openapi"), _child(_child(root, "info"), "version")):
             # `version: 1.10` is the text "1.10", not the number 1.1
-            if isinstance(version, yaml.ScalarNode):
+            if isinstance(version, yaml.ScalarNode) and version.tag in (_TAG + "int", _TAG + "float"):
                 version.tag = _TAG + "str"
         return loader.construct_document(root) if root else None
     finally:
@@ -88,10 +94,16 @@ def _load(text: str, loader_class: type) -> typing.Any:
 def load(text: str) -> typing.Any:
     """The data in a YAML document. Raises ``yaml.YAMLError``."""
     try:
-        return _load(text, _FastLoader)
-    except yaml.YAMLError:
-        # PyYAML's C parser refuses some tabs that its Python parser accepts
-        return _load(text, _PythonLoader)
+        try:
+            return _load(text, _FastLoader)
+        except yaml.YAMLError:
+            # PyYAML's C parser refuses some tabs that its Python parser accepts
+            return _load(text, _PythonLoader)
+    except (ValueError, LookupError, TypeError, AttributeError) as error:
+        # A tag with a wrong value, such as `!!int abc`
+        raise yaml.YAMLError(f"a value does not fit its tag: {error}") from error
+    except RecursionError as error:
+        raise yaml.YAMLError("it has too many levels") from error
 
 
 YAMLError = yaml.YAMLError

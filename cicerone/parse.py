@@ -20,7 +20,7 @@ def parse_file(path: str | os.PathLike[str], *, strict: bool = False) -> documen
     A ``$ref`` to another file in the same folder, or below it, is followed: its target becomes a component.
     """
     path = pathlib.Path(path)
-    text = path.read_text(encoding="utf-8-sig")
+    text = _decode(path.read_bytes())
     data = _load(text)
     if files.HAS_FILE_REF.search(text):
         _check_version(data)
@@ -33,7 +33,7 @@ def parse_url(url: str, *, strict: bool = False, timeout: float = 10) -> documen
     if not url.lower().startswith(("http://", "https://")):
         raise ValueError(f"Not an http or https URL: {url}")
     with request.urlopen(url, timeout=timeout) as response:
-        return parse_text(response.read().decode("utf-8-sig"), strict=strict)
+        return parse_text(_decode(response.read()), strict=strict)
 
 
 def parse_text(text: str, *, strict: bool = False) -> document.OpenAPI:
@@ -46,12 +46,19 @@ def parse_dict(data: dict[str, typing.Any], *, strict: bool = False) -> document
     return _parse(data, strict)
 
 
+def _decode(content: bytes) -> str:
+    try:
+        return content.decode("utf-8-sig")
+    except UnicodeDecodeError as error:
+        raise errors.ParseError(f"Not UTF-8: {error}") from error
+
+
 def _load(text: str) -> typing.Any:
     is_json = text.lstrip().startswith("{")
     if is_json:
         try:
             return json.loads(text)
-        except json.JSONDecodeError as error:
+        except (ValueError, RecursionError) as error:
             # YAML can start with "{" too
             json_error = error
     try:
@@ -80,7 +87,10 @@ def _check_version(data: typing.Any) -> None:
 
 def _parse(source: typing.Any, strict: bool) -> document.OpenAPI:
     _check_version(source)
-    spec, _, removed = repair.validate(document.OpenAPI, source)
+    try:
+        spec, _, removed = repair.validate(document.OpenAPI, source)
+    except RecursionError as error:
+        raise errors.ParseError("The document has too many levels, or contains itself") from error
     spec._removed.extend(removed)
     if strict and spec.problems:
         raise errors.ParseError(f"The document has {len(spec.problems)} problems", spec.problems)

@@ -169,3 +169,109 @@ def test_any_json_below_the_root_parses_and_is_kept(paths: object, schemas: obje
     assert spec.to_dict() == source
     list(spec.operations())
     assert isinstance(spec.problems, list)
+
+
+def test_the_same_object_in_two_places() -> None:
+    parameters = [5, {"name": "x", "in": "query"}, {"name": "y", "in": "query"}]
+    schema = {"required": True}
+    source = document(
+        paths={"/a": {"parameters": parameters}, "/b": {"parameters": parameters}},
+        components={"schemas": {"A": schema, "B": schema}},
+    )
+    before = copy.deepcopy(source)
+    spec = cicerone.parse_dict(source)
+    assert spec.to_dict() == source == before
+    assert [parameter.name for parameter in spec.paths["/b"].parameters] == ["x", "y"]
+    assert len(spec.problems) == 4
+
+
+def test_pointers_are_about_the_source_when_a_list_has_a_wrong_item() -> None:
+    all_of = [None, {"type": "string"}, 5, {"type": "integer"}, {"required": True, "title": "last"}]
+    ref = "#/components/schemas/A/allOf"
+    source = document(
+        components={"schemas": {"A": {"allOf": all_of}, "B": {"$ref": f"{ref}/3"}, "C": {"$ref": f"{ref}/0"}}}
+    )
+    spec: typing.Any = cicerone.parse_dict(source)
+    assert spec.to_dict() == source
+    assert spec.deref(spec.components.schemas["B"]).type == "integer"
+    assert [pointer for pointer, _ in spec.walk() if "allOf" in pointer] == [f"{ref}/1", f"{ref}/3", f"{ref}/4"]
+    assert {problem.pointer for problem in spec.problems} == {
+        f"{ref}/0",
+        f"{ref}/2",
+        f"{ref}/4/required",
+        "#/components/schemas/C",
+    }
+
+
+def test_a_mistake_that_shows_only_in_the_second_round() -> None:
+    parameters = [7, {"name": "ok", "in": "query"}, {"name": 5, "in": "query"}]
+    source = document(paths={"/a": {"parameters": parameters}})
+    spec = cicerone.parse_dict(source)
+    assert spec.to_dict() == source
+    assert [parameter.name for parameter in spec.paths["/a"].parameters] == ["ok"]
+    assert {problem.pointer for problem in spec.problems} == {
+        "#/paths/~1a/parameters/0",
+        "#/paths/~1a/parameters/2/name",
+        "#/paths/~1a/parameters/2",
+    }
+
+
+@pytest.mark.parametrize(
+    "schema",
+    [
+        {"read_only": "zz"},
+        {"ref": "zz", "not_": 1},
+        {"readOnly": False, "read_only": "zz"},
+        {"\0a": 1, "properties": {"\0b": 5}},
+    ],
+)
+def test_keys_that_look_like_names_in_cicerone(schema: dict[str, typing.Any]) -> None:
+    source = document(components={"schemas": {"A": schema}}, tags=[{"name": "a", "ref": 5}])
+    spec = cicerone.parse_dict(source)
+    assert spec.to_dict() == source
+    assert not [problem for problem in spec.problems if problem.pointer.startswith("#/tags")]
+
+
+@pytest.mark.parametrize(
+    ("openapi", "path_item", "missing"),
+    [
+        ("3.0.3", {"get": {}}, ["#/paths/~1a/get"]),
+        ("3.1.0", {"get": {}}, []),
+        ("3.1.0", {"get": {"requestBody": {}, "responses": {"200": {}}}}, ["requestBody", "200"]),
+        ("3.2.0", {"get": {"responses": {"200": {}}}}, []),
+    ],
+)
+def test_required_fields(openapi: str, path_item: dict[str, typing.Any], missing: list[str]) -> None:
+    spec = cicerone.parse_dict({"openapi": openapi, "info": INFO, "paths": {"/a": path_item}})
+    assert [problem.pointer.endswith(end) for problem, end in zip(spec.problems, missing, strict=True)] == [
+        True for _ in missing
+    ]
+
+
+@pytest.mark.parametrize("value", ["!!int abc", "!!float x", "!!bool abc", "!!map [1]", "!!set {a}", "9" * 5000])
+def test_yaml_values_that_cannot_be_read(value: str) -> None:
+    with pytest.raises(cicerone.ParseError):
+        cicerone.parse_text(f"openapi: 3.1.0\ninfo: {{title: t, version: 1}}\nx-a: {value}\n")
+
+
+def test_too_many_levels() -> None:
+    schema: dict[str, typing.Any] = {}
+    for _ in range(400):
+        schema = {"items": schema}
+    source = document(components={"schemas": {"A": schema}})
+    spec = cicerone.parse_dict(source)
+    assert spec.problems
+    assert spec.to_dict() == source
+
+
+def test_a_document_that_contains_itself() -> None:
+    document = "openapi: 3.1.0\ninfo: {title: t, version: '1'}\ncomponents: {schemas: {A: &a {items: *a}}}"
+    spec = cicerone.parse_text(document)
+    assert spec.problems
+
+
+def test_a_file_that_is_not_utf_8(tmp_path: pathlib.Path) -> None:
+    path = tmp_path / "a.yaml"
+    path.write_bytes("info: \u00e9".encode("latin-1"))
+    with pytest.raises(cicerone.ParseError):
+        cicerone.parse_file(path)

@@ -78,7 +78,9 @@ def test_09_type_lists_at_every_depth() -> None:
 
 def test_10_example_data_is_not_changed() -> None:
     example = {"schema": {"type": ["a", "b"]}, "$ref": "#/nowhere", "200": None}
-    spec = parse(paths={"/a": {"get": {"responses": {"200": {"content": {"x/y": {"example": example}}}}}}})
+    spec = parse(
+        paths={"/a": {"get": {"responses": {"200": {"description": "", "content": {"x/y": {"example": example}}}}}}}
+    )
     assert spec.paths["/a"].get.responses["200"].content["x/y"].example == example
     assert spec.problems == []
 

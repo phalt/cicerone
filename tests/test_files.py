@@ -30,7 +30,7 @@ def write(tmp_path: pathlib.Path) -> Write:
 
 
 def root(**schemas: typing.Any) -> dict[str, typing.Any]:
-    return {"openapi": "3.0.3", "info": {"title": "t", "version": "1"}, "components": {"schemas": schemas}}
+    return {"openapi": "3.0.3", "info": {"title": "t", "version": "1"}, "paths": {}, "components": {"schemas": schemas}}
 
 
 def ref(target: str) -> dict[str, str]:
@@ -74,7 +74,7 @@ def test_each_target_has_the_type_of_its_place(write: Write) -> None:
 
 def test_names_that_are_taken(write: Write) -> None:
     path = write(
-        root=root(pet={"title": "root"}, A=ref("one/pet.yaml"), B=ref("two/pet.yaml")),
+        root=root(pet={"title": "root"}, A={"items": ref("one/pet.yaml")}, B={"items": ref("two/pet.yaml")}),
         one__pet={"title": "one"},
         two__pet={"title": "two"},
     )
@@ -105,10 +105,21 @@ def test_references_in_example_data_are_not_followed(write: Write) -> None:
 
 
 @pytest.mark.parametrize(
-    "target", ["../secret.yaml", "gone.yaml", "https://example.com/a.yaml", "broken.yaml", "ok.yaml#/no"]
+    "target",
+    [
+        "../secret.yaml",
+        "gone.yaml",
+        "https://example.com/a.yaml",
+        "broken.yaml",
+        "ok.yaml#/no",
+        "ok.yaml#anchor",
+        "ok.yaml#/allOf/-1",
+        "//[x/a.yaml",
+        "a\0.yaml",
+    ],
 )
 def test_what_is_not_loaded_is_a_problem(write: Write, tmp_path: pathlib.Path, target: str) -> None:
-    path = write(root=root(A=ref(target)), broken="a: [", ok={"title": "ok"})
+    path = write(root=root(A=ref(target)), broken="a: [", ok={"title": "ok", "allOf": [{}]})
     (tmp_path / "secret.yaml").write_text("title: secret")
     spec = cicerone.parse_file(path)
     assert [(problem.pointer, problem.value) for problem in spec.problems] == [("#/components/schemas/A", target)]
@@ -127,10 +138,10 @@ def test_mistakes_in_another_file_are_kept(write: Write) -> None:
     path = write(root=root(A=ref("pet.yaml")), pet=pet, owner={"title": "owner"})
     spec = cicerone.parse_file(path)
     assert {problem.pointer for problem in spec.problems} == {
-        "#/components/schemas/pet/required",
-        "#/components/schemas/pet/allOf/0",
+        "#/components/schemas/A/required",
+        "#/components/schemas/A/allOf/0",
     }
-    assert spec.to_dict()["components"]["schemas"]["pet"] == {
+    assert spec.to_dict()["components"]["schemas"]["A"] == {
         **pet,
         "allOf": [5, ref("#/components/schemas/owner")],
     }
@@ -140,7 +151,7 @@ def test_a_target_that_is_not_an_object(write: Write) -> None:
     path = write(root=root(A=ref("yes.yaml"), B=ref("list.yaml")), yes="true", list="[1]")
     spec: typing.Any = cicerone.parse_file(path)
     assert spec.deref(spec.components.schemas["A"]) is True
-    assert "#/components/schemas/list" in [problem.pointer for problem in spec.problems]
+    assert "#/components/schemas/B" in [problem.pointer for problem in spec.problems]
 
 
 def test_a_target_that_cannot_be_used(write: Write) -> None:
@@ -153,3 +164,23 @@ def test_a_target_that_cannot_be_used(write: Write) -> None:
 def test_swagger_with_files_is_refused(write: Write) -> None:
     with pytest.raises(cicerone.UnsupportedVersionError):
         cicerone.parse_file(write(root={"swagger": "2.0", "definitions": {"A": ref("a.yaml")}}))
+
+
+def test_components_that_are_only_a_reference_keep_their_names(write: Write) -> None:
+    path = write(
+        root=root(User=ref("user.yaml"), Pet=ref("pet.yaml"), Zed=ref("pet.yaml")),
+        user={"title": "user", "properties": {"pet": ref("pet.yaml")}},
+        pet={"title": "pet", "properties": {"owner": ref("user.yaml")}},
+    )
+    spec: typing.Any = cicerone.parse_file(path, strict=True)
+    schemas = spec.components.schemas
+    assert sorted(schemas) == ["Pet", "User", "Zed"]
+    assert schemas["User"].properties["pet"].ref == schemas["Zed"].ref == "#/components/schemas/Pet"
+    assert schemas["Pet"].properties["owner"].ref == "#/components/schemas/User"
+
+
+@pytest.mark.parametrize("components", [None, {"schemas": None}])
+def test_empty_components(write: Write, components: typing.Any) -> None:
+    document = {**root(), "components": components, "paths": {"/a": ref("a.yaml")}}
+    path = write(root=document, a={"get": {"responses": {"200": {"description": "ok"}}}})
+    assert [endpoint.path for endpoint in cicerone.parse_file(path).operations()] == ["/a"]

@@ -144,6 +144,9 @@ def check(job: tuple[str, str, int]) -> Result:
                     else:
                         result.dangling += 1
         result.problems = len(spec.problems)
+    except cicerone.ParseError as error:
+        result.unreadable = " ".join(str(error).split())
+        return result
     except Exception as error:
         result.failures.append(f"{type(error).__name__}: {error}"[:300])
         return result

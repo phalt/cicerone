@@ -10,9 +10,12 @@ import pydantic
 from cicerone import errors, models, pointers
 
 AnyNode = typing.TypeVar("AnyNode", bound=models.Node)
+# Names in an error location that are not in the data. See models.py.
+_INTERNAL = frozenset({"\0entries", "\0schema", "\0boolean"})
 
 
 class Removed(typing.NamedTuple):
+    # The place in the source
     location: pointers.Location
     message: str
     value: typing.Any
@@ -24,12 +27,11 @@ class Removed(typing.NamedTuple):
 def _locate(data: typing.Any, reported: tuple[str | int, ...]) -> pointers.Location:
     """The place in the data that a Pydantic error is about.
 
-    Pydantic's location also has names of its own, which start with NUL (see models.py). For a
-    missing field, the location ends at the object that needs it.
+    For a missing field, the location ends at the object that needs it.
     """
     location: list[str | int] = []
     for part in reported:
-        if isinstance(part, str) and part.startswith("\0"):
+        if isinstance(part, str) and part in _INTERNAL:
             continue
         try:
             data = data[part]
@@ -39,10 +41,22 @@ def _locate(data: typing.Any, reported: tuple[str | int, ...]) -> pointers.Locat
     return tuple(location)
 
 
-def _parent(data: typing.Any, location: pointers.Location) -> typing.Any:
+def _in_order(location: pointers.Location) -> list[tuple[bool, str | int]]:
+    return [(isinstance(part, str), part) for part in location]
+
+
+def _take(data: typing.Any, location: pointers.Location, owned: set[int]) -> typing.Any:
+    """Remove a value. Change only copies, and copy only the objects on the way to the value.
+
+    Two places in the data can have the same object, because of a YAML alias. Each gets its own copy.
+    """
     for part in location[:-1]:
-        data = data[part]
-    return data
+        child = data[part]
+        if id(child) not in owned:
+            data[part] = child = copy.copy(child)
+            owned.add(id(child))
+        data = child
+    return data.pop(location[-1])
 
 
 def validate(model: type[AnyNode], source: typing.Any) -> tuple[AnyNode, typing.Any, list[Removed]]:
@@ -52,6 +66,7 @@ def validate(model: type[AnyNode], source: typing.Any) -> tuple[AnyNode, typing.
     """
     data = source
     removed: list[Removed] = []
+    owned: set[int] = set()
     while True:
         try:
             return model.model_validate(data), data, removed
@@ -67,18 +82,23 @@ def validate(model: type[AnyNode], source: typing.Any) -> tuple[AnyNode, typing.
                 f"This is not a usable {model.__name__} object", [*problems, errors.Problem("#", wrong[()], None)]
             )
         if data is source:
-            data = copy.deepcopy(source)
+            data = copy.copy(source)
         outer = [where for where in wrong if not any(where[:end] in wrong for end in range(1, len(where)))]
+        gaps = pointers.gaps(each.location for each in removed)
         # The last item of a list first, so that the others keep their index
-        for where in sorted(outer, key=lambda each: [(isinstance(part, str), part) for part in each], reverse=True):
-            removed.append(Removed(where, wrong[where], _parent(data, where).pop(where[-1])))
+        for where in sorted(outer, key=_in_order, reverse=True):
+            value = _take(data, where, owned)
+            removed.append(Removed(pointers.in_source(where, gaps), wrong[where], value))
 
 
 def restore(data: typing.Any, removed: list[Removed]) -> None:
-    """Put the removed values back."""
-    for location, _, value in reversed(removed):
-        parent = _parent(data, location)
+    """Put the removed values back, each in its place in the source."""
+    for location, _, value in sorted(removed, key=lambda each: _in_order(each.location)):
+        parent = data
+        for part in location[:-1]:
+            parent = parent[part]
         if isinstance(parent, list):
             parent.insert(typing.cast("int", location[-1]), value)
         else:
-            parent[location[-1]] = value
+            # files.py can have put a new object in the place of an unusable `components`
+            parent.setdefault(location[-1], value)

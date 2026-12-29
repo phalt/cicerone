@@ -21,7 +21,7 @@ This is a complete rewrite. All names changed. 0.4.0 and 0.5.0 were never releas
 - YAML follows the YAML 1.2 rules, as OpenAPI requires. `no` is text, `200:` is the key `"200"`, and `version: 1.10` stays `1.10`.
 - Swagger 2.0 raises `UnsupportedVersionError`. It was reported as OpenAPI 3.0.0.
 - An operation's parameter replaces the path's parameter with the same `name` and `in`. Both were in the list.
-- Python 3.11 is the oldest version.
+- Python 3.11 and Pydantic 2.12 are the oldest versions.
 
 ### From 0.3.0
 
@@ -34,7 +34,7 @@ This is a complete rewrite. All names changed. 0.4.0 and 0.5.0 were never releas
 | `spec.raw` | `spec.to_dict()` |
 | `spec.components.get_schema("User")` | `spec.components.schemas["User"]` |
 | `spec.resolve_reference(ref)` | `spec.resolve(ref, cicerone.Schema)` |
-| `spec.operation_by_operation_id("x")` | `next(e for e in spec.operations() if e.operation.operation_id == "x")` |
+| `spec.operation_by_operation_id("x")` | `next((e.operation for e in spec.operations() if e.operation.operation_id == "x"), None)` |
 | `path_item.operations["get"]` | `path_item.get`, or `path_item.operations["GET"]` |
 | `schema.model_extra["enum"]` | `schema.enum` |
 

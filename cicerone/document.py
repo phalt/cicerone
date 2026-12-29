@@ -53,19 +53,27 @@ class OpenAPI(models.Node):
 
     @functools.cached_property
     def problems(self) -> list[errors.Problem]:
-        """Values that OpenAPI does not permit, and references that have no target."""
+        """Values that OpenAPI does not permit, required fields that are missing, and references with no target."""
         found = [each.problem() for each in self._removed]
         for pointer, node in self.walk():
-            if getattr(node, "ref", None) is not None:
+            if (ref := pointers.ref_of(node)) is not None:
                 try:
                     self.deref(node)
                 except errors.RefError as error:
-                    found.append(errors.Problem(pointer, str(error), node.ref))  # ty: ignore[unresolved-attribute]
+                    found.append(errors.Problem(pointer, str(error), ref))
+            elif (required := _REQUIRED.get(type(node))) and self.openapi.startswith(required[1]):
+                name = required[0]
+                if name not in node.model_fields_set:
+                    found.append(errors.Problem(pointer, f"`{name}` is missing", None))
         return found
+
+    @functools.cached_property
+    def _gaps(self) -> pointers.Gaps:
+        return pointers.gaps(each.location for each in self._removed)
 
     def walk(self) -> typing.Iterator[tuple[str, models.Node]]:
         """Each object in the document, with its JSON pointer. It does not follow references."""
-        return ((pointers.join(where), node) for where, node in pointers.walk(self))
+        return ((pointers.join(where), node) for where, node in pointers.walk(self, self._gaps))
 
     def resolve(self, ref: str, type_: type[Target]) -> Target | bool:
         """The object that a reference such as ``#/components/schemas/User`` points to.
@@ -77,8 +85,8 @@ class OpenAPI(models.Node):
             if ref in seen:
                 raise errors.RefError(f"{ref} is a loop")
             seen.append(ref)
-            node = pointers.find(self, ref, type_)
-            following = getattr(node, "ref", None)
+            node = pointers.find(self, ref, type_, self._gaps)
+            following = pointers.ref_of(node)
             if following is None:
                 return node
             ref = following
@@ -91,7 +99,7 @@ class OpenAPI(models.Node):
     def deref(self, node: Target) -> Target: ...
     def deref(self, node: typing.Any) -> typing.Any:
         """The object itself, or the object that its ``$ref`` points to."""
-        ref = getattr(node, "ref", None)
+        ref = pointers.ref_of(node)
         return node if ref is None else self.resolve(ref, type(node))
 
     def component_name(self, ref: str, type_: type[models.Referenceable] = models.Schema) -> tuple[str, str] | None:
@@ -106,7 +114,7 @@ class OpenAPI(models.Node):
             if len(parts) == 3 and parts[0] == "components":
                 return parts[1], parts[2]
             try:
-                following = getattr(pointers.find(self, ref, type_), "ref", None)
+                following = pointers.ref_of(pointers.find(self, ref, type_, self._gaps))
             except errors.RefError:
                 return None
             if following is None:
@@ -156,3 +164,13 @@ class OpenAPI(models.Node):
             return self.deref(node)
         except errors.RefError:
             return node
+
+
+# Required fields that a parser can do without: the name, and the versions that require it
+_REQUIRED: dict[type[models.Node], tuple[str, tuple[str, ...]]] = {
+    OpenAPI: ("paths", ("3.0",)),
+    models.Operation: ("responses", ("3.0",)),
+    models.RequestBody: ("content", ("3.",)),
+    models.Response: ("description", ("3.0", "3.1")),
+    models.SecurityScheme: ("type", ("3.",)),
+}

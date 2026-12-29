@@ -10,6 +10,7 @@ An absent field has the default that the specification gives it, or None.
 
 from __future__ import annotations
 
+import functools
 import typing
 
 import pydantic
@@ -20,6 +21,12 @@ Number = int | float
 SecurityRequirement = dict[str, list[str]]
 
 
+@functools.cache
+def _python_names(model: type[Node]) -> dict[str, str]:
+    """The fields that have another name in the document, such as ``read_only`` for ``readOnly``."""
+    return {name: field.alias for name, field in model.model_fields.items() if field.alias}
+
+
 class Node(pydantic.BaseModel):
     """What all objects share."""
 
@@ -27,6 +34,17 @@ class Node(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(
         extra="allow", strict=True, frozen=True, defer_build=True, protected_namespaces=()
     )
+
+    @pydantic.model_validator(mode="wrap")
+    @classmethod
+    def _set_by_document_name(cls, data: typing.Any, handler: typing.Any) -> typing.Self:
+        """Pydantic takes a key ``read_only`` as proof that ``readOnly`` was in the document. Correct that."""
+        node = handler(data)
+        if isinstance(data, dict) and not (names := _python_names(cls)).keys().isdisjoint(data):
+            node.__pydantic_fields_set__.difference_update(
+                name for name, alias in names.items() if name in data and alias not in data
+            )
+        return node
 
     @property
     def extensions(self) -> dict[str, typing.Any]:
@@ -62,7 +80,7 @@ class Referenceable(Node):
 class Map(Node, typing.Generic[T]):
     """An object whose keys are data, such as paths or status codes. Use it as a dictionary."""
 
-    # The alias cannot be a key in the document, so it identifies this level in error locations
+    # The alias identifies this level in error locations
     entries: dict[str, T] = Field(default_factory=dict, alias="\0entries")
 
     @classmethod
@@ -163,7 +181,7 @@ class Discriminator(Node):
 
 
 # The tags select one branch of the union, so an error is about that branch only.
-# "\0" cannot be in a document, so a tag cannot look like a key in an error location.
+# "\0" separates a tag from the keys of the document in an error location.
 _SCHEMA, _BOOLEAN = "\0schema", "\0boolean"
 AnySchema = typing.Annotated[
     typing.Annotated["Schema", pydantic.Tag(_SCHEMA)] | typing.Annotated[bool, pydantic.Tag(_BOOLEAN)],
