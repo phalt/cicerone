@@ -9,17 +9,14 @@ repo_name: phalt/cicerone
 repo_url: https://github.com/phalt/cicerone
 nav:
   - Home: index.md
-  - Install: install.md
-  - Spec Models: models.md
-  - Parser API: parser.md
-  - Working with References: references.md
-  - Compatibility & Testing: compatibility.md
+  - Guide: guide.md
   - Change log: CHANGELOG.md
 
 markdown_extensions:
   - pymdownx.inlinehilite
   - pymdownx.highlight
-  - pymdownx.snippets
+  - pymdownx.snippets:
+      check_paths: true
   - pymdownx.superfences
   - admonition
   - pymdownx.details

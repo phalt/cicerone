@@ -47,5 +47,5 @@ test-cov:  ## Run tests with coverage report
 shell:  ## Run an ipython shell
 	uv run ipython
 
-test-openapi-directory:  ## Test cicerone against all schemas from APIs-guru/openapi-directory
-	uv run python3 test_openapi_directory.py
+test-corpus:  ## Test against about 10,000 public OpenAPI documents
+	uv run python scripts/corpus.py

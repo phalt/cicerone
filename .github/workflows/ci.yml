@@ -91,3 +91,18 @@ jobs:
           uv pip install $(uv run --no-sync python scripts/clientele_smoke.py requirements ./clientele)
       - name: Generate and import every clientele fixture
         run: uv run --no-sync python scripts/clientele_smoke.py run ./clientele
+
+  corpus:
+    # A fixed sample. test-openapi-directory.yml checks every document each week.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - run: uv sync --frozen
+      - run: uv run python scripts/corpus.py --limit 300

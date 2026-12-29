@@ -2,15 +2,6 @@
 
 How to publish new versions
 
-## Update the version value
-
-Update `settings.py` to match the tag:
-
-```python
-# cicerone/settings.py
-VERSION = "<VERSION>"
-```
-
 ## Update the package version
 
 Update the version in `pyproject.toml`:

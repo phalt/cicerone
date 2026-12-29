@@ -1,48 +1,36 @@
-"""Exceptions raised by cicerone.
-
-Every exception derives from ``CiceroneError`` so callers can catch cicerone
-failures in one place. Reference failures share ``RefResolutionError`` so a
-caller that only cares that a ``$ref`` could not be followed need not list
-every way that can happen.
-"""
+"""Every exception that cicerone raises on purpose."""
 
 from __future__ import annotations
 
 import typing
 
 
+class Problem(typing.NamedTuple):
+    """Something in a document that OpenAPI does not permit, or that cicerone cannot follow."""
+
+    pointer: str
+    message: str
+    value: typing.Any
+
+    def __str__(self) -> str:
+        return f"{self.pointer}: {self.message}"
+
+
 class CiceroneError(Exception):
-    """Base class for every error cicerone raises."""
+    """The base of all cicerone errors."""
 
 
 class ParseError(CiceroneError):
-    """A document could not be parsed under ``strict=True``.
+    """The text is not JSON or YAML, or the document is too broken to give a model."""
 
-    ``diagnostics`` holds every error-severity diagnostic from the full walk,
-    not just the first one found.
-    """
-
-    def __init__(self, message: str, *, diagnostics: typing.Sequence[typing.Any] = ()) -> None:
-        super().__init__(message)
-        self.diagnostics = tuple(diagnostics)
+    def __init__(self, message: str, problems: typing.Sequence[Problem] = ()) -> None:
+        super().__init__("\n".join([message, *(f"  {problem}" for problem in problems)]))
+        self.problems = list(problems)
 
 
 class UnsupportedVersionError(CiceroneError):
-    """The document is not OpenAPI 3.0, 3.1 or 3.2 (for example Swagger 2.0)."""
+    """The document is not OpenAPI 3.0, 3.1 or 3.2."""
 
 
-class RefResolutionError(CiceroneError):
-    """A ``$ref`` could not be followed to its target."""
-
-    def __init__(self, message: str, *, ref: str, location: typing.Any = None) -> None:
-        super().__init__(message)
-        self.ref = ref
-        self.location = location
-
-
-class CircularReferenceError(RefResolutionError):
-    """Following a ``$ref`` chain led back to a reference already being followed."""
-
-
-class RemoteRefDisallowedError(RefResolutionError):
-    """A ``$ref`` points at a remote document but remote references are not allowed."""
+class RefError(CiceroneError):
+    """A ``$ref`` that has no target, has a target of another type, or is a loop."""

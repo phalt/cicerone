@@ -80,13 +80,14 @@ See if tests pass:
 make test
 ```
 
-You can also test cicerone against all schemas from the APIs-guru/openapi-directory repository (4000+ schemas):
+You can also run the checks on public OpenAPI documents. The first run downloads them:
 
 ```sh
-make test-openapi-directory
+uv run python scripts/corpus.py --limit 300   # about a minute
+make test-corpus                              # all of them
 ```
 
-This clones the openapi-directory, tests parsing all schemas, and reports results. Useful for checking compatibility with real-world OpenAPI schemas.
+The expected result is the source document. Never write expected output with cicerone.
 
 Check your `git diff` to see if anything unexpected changed. If something changed that you didn't expect, something went wrong. We want to avoid unintended changes to the codebase.
 
@@ -98,7 +99,7 @@ make format
 
 The generated code is automatically formatted with Ruff for both style and linting.
 
-Make sure you add to `CHANGELOG.md` and `docs/CHANGELOG.md` what changes you have made.
+Add your changes to `CHANGELOG.md`.
 
 Make sure you add your name to `CONTRIBUTORS.md` as well!
 

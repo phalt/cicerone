@@ -1,59 +1,42 @@
 # Change log
 
-## 0.4.0
+## 0.5.0
 
-### Typed first-class fields
+This is a complete rewrite. All names changed. 0.4.0 was never released, so this list compares with 0.3.0.
 
-Spec-defined fields that previously only appeared in `model_extra` are now proper typed model fields:
+### New
 
-| Model | New typed fields |
-|-------|------------------|
-| `Schema` | `ref` (`$ref`), `format`, `enum`, `default`, `const`, `deprecated`, `nullable`, `read_only`, `write_only`, `example`, `examples`, `discriminator`, `additional_properties` (`Schema \| bool`), `minimum`, `maximum`, `exclusive_minimum`, `exclusive_maximum`, `multiple_of`, `min_length`, `max_length`, `pattern`, `min_items`, `max_items`, `unique_items`, `min_properties`, `max_properties` |
-| `Operation` | `parameters` (`list[Parameter]`), `responses` (`dict[str, Response]`), `request_body`, `security` (`None` = inherit global), `callbacks` (`dict[str, Callback]`), `deprecated`, `servers`, `external_docs` |
-| `MediaType` | `schema_` is now a typed `Schema` instead of a raw dict |
-| `Parameter` | `ref`, `deprecated`, `allow_empty_value` |
-| `Header` | `ref`, `deprecated` |
-| `RequestBody` / `Response` | `ref` |
-| `Encoding` | `headers` is now `dict[str, Header]` |
-| `Link` | snake_case fields (`operation_ref`, `operation_id`, `request_body`) with camelCase aliases; typed `server` |
-| `PathItem` | `ref`, `summary`, `description`, typed path-level `parameters` |
+- Every field of OpenAPI 3.0, 3.1 and 3.2 is typed, and every keyword of JSON Schema 2020-12.
+- `spec.to_dict()` gives back the document, and it is equal to the source.
+- `spec.problems` has the mistakes in a document. One wrong value no longer stops the parse. `strict=True` raises an error for them.
+- `spec.operations()` gives each operation with the parameters, security and servers that apply to it.
+- `spec.deref()` and `spec.resolve()` follow references, chains and deep pointers, and decode `~1`, `~0` and `%7B`.
+- `spec.is_nullable()`, `spec.component_name()` and `spec.walk()`.
+- `parse_file` follows references to other files in the same folder.
+- Boolean schemas, such as `additionalProperties: false`.
 
-- `Schema.has_default` / `Schema.has_const` distinguish an explicit `default: null` from an absent default.
-- New `Discriminator` model (`property_name`, `mapping`) wired into `Schema.discriminator`.
-- All models accept construction by field name as well as alias (`populate_by_name`).
+### Changed
 
-### Deprecated: model_extra mirroring
+- PyYAML is optional. Install `cicerone[yaml]` to read YAML.
+- YAML follows the YAML 1.2 rules, as OpenAPI requires. `no` is text, `200:` is the key `"200"`, and `version: 1.10` stays `1.10`.
+- Swagger 2.0 raises `UnsupportedVersionError`. It was reported as OpenAPI 3.0.0.
+- An operation's parameter replaces the path's parameter with the same `name` and `in`. Both were in the list.
+- Python 3.11 is the oldest version.
 
-For backwards compatibility, the raw source values of all promoted keys are still mirrored into `model_extra` (e.g. `schema.model_extra["$ref"]` and `operation.model_extra["requestBody"]` keep working and return the same raw data as 0.3.0). **This mirroring is deprecated and will be removed in 0.5.0** — migrate to the typed fields.
+### From 0.3.0
 
-Known behavior changes that mirroring does not cover:
-
-- `Operation.parameters` / `Operation.responses` previously held raw dicts; they now hold typed `Parameter` / `Response` objects (`param["name"]` becomes `param.name`, `param.get("$ref")` becomes `param.ref`).
-- `MediaType.schema_` previously held a raw dict; it now holds a typed `Schema`.
-- `Link.operationRef` / `Link.operationId` / `Link.requestBody` field names are now snake_case; the old camelCase attribute access still works via the mirrored extras until 0.5.0.
-- `schema.model_dump(by_alias=True, exclude_unset=True)` is now a near drop-in replacement for hand-rolled model-to-dict conversions.
-
-### Native OpenAPI 3.1 nullability
-
-- `Schema.types`: always-a-list view of the `type` keyword (handles 3.1 type arrays like `type: ["string", "null"]`).
-- `Schema.primary_type`: first non-`"null"` type.
-- `Schema.is_nullable`: unifies the 3.0 `nullable` keyword, 3.1 type arrays containing `"null"`, and `anyOf`/`oneOf` with a `{"type": "null"}` member. OpenAPI 3.1 specs no longer need to be normalized to 3.0 before parsing.
-
-### Query API
-
-- `OpenAPISpec.operations_by_tag(tag)` and `OpenAPISpec.tags_to_operations()` for tag-based operation lookup.
-- `Paths` is iterable as `(path, PathItem)` pairs and supports `len()`.
-- Reference resolution is cached: one shared resolver per spec plus a per-resolver result cache (repeated `resolve_reference` calls return the same object).
-- Broken reference errors include a did-you-mean suggestion and the available keys at the failure point.
-
-### Robustness
-
-- Boolean JSON schemas (`items: true`, `additionalProperties: false`) no longer crash parsing; `additionalProperties` preserves booleans, boolean `items` are skipped.
-- Malformed nested values of the wrong shape are skipped (the field keeps its default) instead of crashing the parse; raw values remain available via `model_extra` where mirrored.
-
-### Internals
-
-- New `model_utils.SpecModel` base class with a declarative, generic `from_dict`, removing the hand-written boilerplate from most models.
+| 0.3.0 | 0.5.0 |
+| --- | --- |
+| `from cicerone import parse` | `import cicerone` |
+| `parse_spec_from_file`, `parse_spec_from_url`, `parse_spec_from_dict` | `parse_file`, `parse_url`, `parse_dict` |
+| `parse_spec_from_json`, `parse_spec_from_yaml` | `parse_text` |
+| `spec.version` | `spec.openapi` |
+| `spec.raw` | `spec.to_dict()` |
+| `spec.components.get_schema("User")` | `spec.components.schemas["User"]` |
+| `spec.resolve_reference(ref)` | `spec.resolve(ref, cicerone.Schema)` |
+| `spec.operation_by_operation_id("x")` | `next(e for e in spec.operations() if e.operation.operation_id == "x")` |
+| `path_item.operations["get"]` | `path_item.get`, or `path_item.operations["GET"]` |
+| `schema.model_extra["enum"]` | `schema.enum` |
 
 ## 0.3.0
 

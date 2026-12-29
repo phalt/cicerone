@@ -6,9 +6,11 @@
 The expected result never comes from cicerone. It is the source document.
 
 1. Lossless: ``parse(source).to_dict() == source``.
-2. Typed: each key that no model declares, and that is not an ``x-`` extension,
-   must be in corpus_exceptions.toml with a reason.
-3. References: each ``$ref`` resolves, or is in corpus_exceptions.toml.
+2. Typed: a key that no model declares, and that is not an ``x-`` extension, is a
+   mistake in the document. If three providers have the same one, it must be in
+   corpus_exceptions.toml with a reason, because it could be a mistake in cicerone.
+3. References: each ``$ref`` resolves. The exceptions are a target that is not in
+   the source document, and the documents in corpus_exceptions.toml.
 4. Damage: put wrong values in random places. The document must still parse and
    still be lossless.
 """
@@ -28,6 +30,7 @@ import subprocess
 import sys
 import tomllib
 import typing
+import urllib.parse
 
 import cicerone
 from cicerone import yaml as cicerone_yaml
@@ -60,11 +63,12 @@ class Result:
     refs: int = 0
     untyped: collections.Counter[str] = dataclasses.field(default_factory=collections.Counter)
     broken_refs: list[str] = dataclasses.field(default_factory=list)
+    dangling: int = 0
     damaged: int = 0
     damaged_root: int = 0
 
 
-def same(left: object, right: object) -> bool:
+def same(left: typing.Any, right: typing.Any) -> bool:
     """Equality that also compares types, so that 1, 1.0 and True are all different."""
     if type(left) is not type(right):
         return False
@@ -75,6 +79,19 @@ def same(left: object, right: object) -> bool:
     if isinstance(left, float) and isinstance(right, float) and math.isnan(left):
         return math.isnan(right)
     return left == right
+
+
+def in_source(source: typing.Any, ref: str) -> bool:
+    """True if a reference has a target. This does not use cicerone, because it checks cicerone."""
+    if not ref.startswith("#/"):
+        return False
+    for part in urllib.parse.unquote(ref[2:]).split("/"):
+        key = part.replace("~1", "/").replace("~0", "~")
+        try:
+            source = source[int(key) if isinstance(source, list) else key]
+        except (LookupError, TypeError, ValueError):
+            return False
+    return True
 
 
 def damage(source: typing.Any, chance: random.Random, count: int = 5) -> typing.Any:
@@ -122,7 +139,10 @@ def check(job: tuple[str, str, int]) -> Result:
                 try:
                     spec.deref(node)
                 except cicerone.RefError as error:
-                    result.broken_refs.append(f"{ref} at {pointer}: {error}")
+                    if in_source(source, ref):
+                        result.broken_refs.append(f"{ref} at {pointer}: {error}")
+                    else:
+                        result.dangling += 1
         result.problems = len(spec.problems)
     except Exception as error:
         result.failures.append(f"{type(error).__name__}: {error}"[:300])
@@ -173,7 +193,14 @@ def fetch(cache: pathlib.Path, limit: int | None) -> list[tuple[str, pathlib.Pat
             names = sorted(random.Random(0).sample(names, min(limit // len(SOURCES), len(names))))
         missing = [name for name in names if not (repository / name).exists()]
         for start in range(0, len(missing), 500):
-            git("checkout", "-q", commit, "--", *(f":(literal){name}" for name in missing[start : start + 500]), cwd=repository)
+            git(
+                "checkout",
+                "-q",
+                commit,
+                "--",
+                *(f":(literal){name}" for name in missing[start : start + 500]),
+                cwd=repository,
+            )
         found += [(f"{source}/{name}", repository / name) for name in names]
     return found
 
@@ -200,13 +227,20 @@ def main() -> int:
         if result.unreadable and result.name not in exceptions["unreadable"]:
             failures.append(f"{result.name}: unreadable: {result.unreadable}")
         failures += [f"{result.name}: {failure}" for failure in result.failures]
-        failures += [
-            f"{result.name}: untyped {key} ({count})"
-            for key, count in result.untyped.items()
-            if key not in exceptions["untyped"]
-        ]
         if result.broken_refs and result.name not in exceptions["broken_refs"]:
             failures.append(f"{result.name}: {len(result.broken_refs)} broken refs, first {result.broken_refs[0]}")
+
+    providers: dict[str, set[str]] = collections.defaultdict(set)
+    for result in results:
+        for key in result.untyped:
+            providers[key].add(
+                result.name.removeprefix("jentic/apis/openapi/").removeprefix("apis-guru/APIs/").split("/")[0]
+            )
+    failures += [
+        f"untyped {key} in {len(names)} providers, such as {min(names)}"
+        for key, names in providers.items()
+        if len(names) >= 3 and key not in exceptions["untyped"]
+    ]
 
     readable = [result for result in results if not result.unreadable]
     passed = sum(not result.failures for result in readable)
@@ -215,7 +249,11 @@ def main() -> int:
     print(f"{passed} of {len(readable)} parsed and gave back their source ({share:.2f}%)")
     print(f"{sum(bool(r.problems) for r in readable)} documents have problems")
     print(f"{sum(r.objects for r in readable)} objects, {sum(sum(r.untyped.values()) for r in readable)} untyped keys")
-    print(f"{sum(r.refs for r in readable)} references, {sum(len(r.broken_refs) for r in readable)} broken")
+    print(
+        f"{sum(r.refs for r in readable)} references, "
+        f"{sum(r.dangling for r in readable)} without a target in the source, "
+        f"{sum(len(r.broken_refs) for r in readable)} to an object of another type"
+    )
     print(
         f"{sum(r.damaged for r in readable)} damaged copies, "
         f"{sum(r.damaged_root for r in readable)} refused because of a broken root"

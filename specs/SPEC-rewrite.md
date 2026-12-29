@@ -1,8 +1,8 @@
 # Spec: rewrite Cicerone from first principles
 
-Status: draft, 29 December 2026, for Paul's review. No rewrite code before approval.
+Status: built on 29 December 2026, after Paul started it with "autopilot". Not released. [Changes during the build](#changes-during-the-build) wins over the text before it.
 
-Replaces [SPEC-cicerone-next.md](SPEC-cicerone-next.md) and its [plan](../tasks/plan.md). That work changed the old code in 37 steps, and 5 are done. This spec deletes the old code. It keeps the facts and the tests that the earlier work produced.
+Replaces `specs/SPEC-cicerone-next.md` and `tasks/`, which are in the git history. That work changed the old code in 37 steps, and 5 are done. This spec deletes the old code. It keeps the facts and the tests that the earlier work produced.
 
 ## Goal
 

@@ -1,24 +1,11 @@
-"""Parse OpenAPI 3.x documents into typed Pydantic models."""
+"""Turn an OpenAPI 3 document into nested Pydantic objects, and lose nothing."""
 
-import importlib.metadata
+from importlib import metadata as _metadata
 
-from cicerone.errors import (
-    CiceroneError,
-    CircularReferenceError,
-    ParseError,
-    RefResolutionError,
-    RemoteRefDisallowedError,
-    UnsupportedVersionError,
-)
-from cicerone.parse import (
-    parse_spec_from_dict,
-    parse_spec_from_file,
-    parse_spec_from_json,
-    parse_spec_from_url,
-    parse_spec_from_yaml,
-)
-from cicerone.references import Reference
-from cicerone.spec import (
+from cicerone.document import Endpoint, OpenAPI
+from cicerone.errors import CiceroneError, ParseError, Problem, RefError, UnsupportedVersionError
+from cicerone.models import (
+    XML,
     Callback,
     Components,
     Contact,
@@ -31,34 +18,35 @@ from cicerone.spec import (
     License,
     Link,
     MediaType,
+    Node,
     OAuthFlow,
     OAuthFlows,
-    OpenAPISpec,
     Operation,
     Parameter,
     PathItem,
     Paths,
     RequestBody,
     Response,
+    Responses,
     Schema,
     SecurityScheme,
     Server,
     ServerVariable,
     Tag,
-    Version,
-    Webhooks,
 )
+from cicerone.parse import parse_dict, parse_file, parse_text, parse_url
 
-__version__ = importlib.metadata.version("cicerone")
+__version__ = _metadata.version("cicerone")
 
 __all__ = [
+    "XML",
     "Callback",
     "CiceroneError",
-    "CircularReferenceError",
     "Components",
     "Contact",
     "Discriminator",
     "Encoding",
+    "Endpoint",
     "Example",
     "ExternalDocumentation",
     "Header",
@@ -66,30 +54,29 @@ __all__ = [
     "License",
     "Link",
     "MediaType",
+    "Node",
     "OAuthFlow",
     "OAuthFlows",
-    "OpenAPISpec",
+    "OpenAPI",
     "Operation",
     "Parameter",
     "ParseError",
     "PathItem",
     "Paths",
-    "RefResolutionError",
-    "Reference",
-    "RemoteRefDisallowedError",
+    "Problem",
+    "RefError",
     "RequestBody",
     "Response",
+    "Responses",
     "Schema",
     "SecurityScheme",
     "Server",
     "ServerVariable",
     "Tag",
     "UnsupportedVersionError",
-    "Version",
-    "Webhooks",
-    "parse_spec_from_dict",
-    "parse_spec_from_file",
-    "parse_spec_from_json",
-    "parse_spec_from_url",
-    "parse_spec_from_yaml",
+    "__version__",
+    "parse_dict",
+    "parse_file",
+    "parse_text",
+    "parse_url",
 ]

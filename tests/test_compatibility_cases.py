@@ -5,7 +5,7 @@ The number in each test name is the row in the spec.
 
 from __future__ import annotations
 
-import pathlib
+import pathlib  # noqa: TC003
 import typing
 
 import pytest
@@ -13,11 +13,12 @@ import pytest
 import cicerone
 
 
-def parse(openapi: str = "3.1.0", **parts: typing.Any) -> cicerone.OpenAPI:
+# Any, because a type checker asks for a check at each optional step, and these tests know the document
+def parse(openapi: str = "3.1.0", **parts: typing.Any) -> typing.Any:
     return cicerone.parse_dict({"openapi": openapi, "info": {"title": "t", "version": "1"}, **parts})
 
 
-def schema(value: typing.Any, openapi: str = "3.1.0", **others: typing.Any) -> tuple[cicerone.OpenAPI, typing.Any]:
+def schema(value: typing.Any, openapi: str = "3.1.0", **others: typing.Any) -> tuple[typing.Any, typing.Any]:
     spec = parse(openapi, components={"schemas": {"A": value, **others}})
     return spec, spec.components.schemas["A"]
 
@@ -26,7 +27,7 @@ HEAD = "openapi: 3.0.0\ninfo: {title: t, version: 1.10}\n"
 
 
 def test_01_unquoted_status_codes_are_strings() -> None:
-    spec = cicerone.parse_text(HEAD + "paths: {/a: {get: {responses: {200: {description: ok}}}}}")
+    spec: typing.Any = cicerone.parse_text(HEAD + "paths: {/a: {get: {responses: {200: {description: ok}}}}}")
     assert spec.paths["/a"].get.responses["200"].description == "ok"
 
 

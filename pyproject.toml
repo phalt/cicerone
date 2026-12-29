@@ -1,18 +1,21 @@
 [project]
 name = "cicerone"
-version = "0.4.0"
-description = "Turn OpenAPI schemas into Pydantic models"
+version = "0.5.0"
+description = "Turn an OpenAPI 3 document into nested Pydantic objects"
 authors = [{ name = "Paul Hallett", email = "paulandrewhallett@gmail.com" }]
 license = { text = "MIT" }
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["pydantic>=2.9", "pyyaml>=6.0.1"]
+dependencies = ["pydantic>=2.12"]
 
 [project.urls]
 Homepage = "https://phalt.github.io/cicerone/"
 Changelog = "https://phalt.github.io/cicerone/CHANGELOG/"
 Documentation = "https://phalt.github.io/cicerone/"
 Issues = "https://github.com/phalt/cicerone/issues"
+
+[project.optional-dependencies]
+yaml = ["pyyaml>=6.0.1"]
 
 [dependency-groups]
 dev = [
@@ -22,9 +25,9 @@ dev = [
     "mkdocs-material>=9.1.19",
     "ty>=0.0.4",
     "pytest>=7.4.0",
-    "pytest-benchmark>=5.0.0",
     "pytest-cov>=7.0.0",
     "ruff>=0.1.2",
+    "pyyaml>=6.0.1",
     "types-pyyaml>=6.0.12.11",
 ]
 
@@ -68,6 +71,13 @@ python-version = "3.11"
 # Fails CI once an API lands and its ty: ignore in tests/regressions goes stale
 unused-ignore-comment = "error"
 
+[[tool.ty.overrides]]
+include = ["tests/**"]
+
+[tool.ty.overrides.rules]
+# The tests know their documents, so they do not check each optional step
+possibly-missing-attribute = "ignore"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
@@ -76,5 +86,5 @@ python_functions = ["test_*"]
 
 [tool.coverage.report]
 # Ratchet: raise this whenever coverage goes up, never lower it
-fail_under = 97.92
+fail_under = 99.5
 precision = 2
