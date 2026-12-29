@@ -172,6 +172,16 @@ def test_21_escaped_component_names() -> None:
     assert spec.deref(node).type == "string"
 
 
+def test_22_ref_below_a_component_to_another_component() -> None:
+    ref = {"$ref": "#/components/schemas/B/properties/k"}
+    spec, node = schema(ref, B={"properties": {"k": {"$ref": "#/components/schemas/C"}}}, C={"type": "string"})
+    assert spec.component_name(node.ref) == ("schemas", "C")
+    spec, node = schema(ref, B={"properties": {"k": ref}})
+    assert spec.component_name(node.ref) is None
+    spec, node = schema(ref, B={})
+    assert spec.component_name(node.ref) is None
+
+
 def test_22_ref_below_a_component() -> None:
     spec, node = schema({"$ref": "#/components/schemas/B/properties/k"}, B={"properties": {"k": {"type": "string"}}})
     assert spec.component_name(node.ref) is None

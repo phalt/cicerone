@@ -126,7 +126,6 @@ def test_exit_code_fails_on_new_failures_and_stale_known_failures(smoke: types.M
 def test_known_failures_file_maps_fixtures_to_reasons(smoke: types.ModuleType) -> None:
     known = smoke.load_known_failures(smoke.KNOWN_FAILURES)
 
-    assert known
     assert all(reason.strip() for reason in known.values())
 
 

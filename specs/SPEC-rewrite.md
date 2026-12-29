@@ -250,6 +250,7 @@ Step 5 runs against a Cicerone branch. A mistake in the methods then shows befor
 | Each untyped key is on a reviewed list | A key fails the check when 3 or more providers have it | Most of these keys are a typing mistake in one document, and a list of them tells nobody anything |
 | Every `$ref` resolves, or is on a reviewed list | The script looks for the target in the source without Cicerone. A target that is not there needs no entry. | Some documents refer to things that they do not have |
 | Step 4 waits for Clientele 4.1, and the saved output is in CI | The two versions were compared with a script on 226 documents. Clientele's tests cover each row of the table. | 4.1 is only a spec at this time. Saved output of 226 clients is a large diff to review at each change of a template. |
+| `component_name` is `None` for a reference to something deeper | If that place is only a `$ref` to a component, it gives the name of that component | Clientele lost the class name without this |
 
 Answers to "Not proven yet":
 

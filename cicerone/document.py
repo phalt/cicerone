@@ -94,11 +94,25 @@ class OpenAPI(models.Node):
         ref = getattr(node, "ref", None)
         return node if ref is None else self.resolve(ref, type(node))
 
-    @staticmethod
-    def component_name(ref: str) -> tuple[str, str] | None:
-        """``("schemas", "User")`` for ``#/components/schemas/User``. None if it is not a component."""
-        parts = pointers.split(ref) if ref.startswith("#/") else []
-        return (parts[1], parts[2]) if len(parts) == 3 and parts[0] == "components" else None
+    def component_name(self, ref: str, type_: type[models.Referenceable] = models.Schema) -> tuple[str, str] | None:
+        """The component that a reference points to, such as ``("schemas", "User")``. None if it has no name.
+
+        A reference to part of another object can point to one more reference. The first name wins.
+        """
+        seen: list[str] = []
+        while ref not in seen:
+            seen.append(ref)
+            parts = pointers.split(ref) if ref.startswith("#/") else []
+            if len(parts) == 3 and parts[0] == "components":
+                return parts[1], parts[2]
+            try:
+                following = getattr(pointers.find(self, ref, type_), "ref", None)
+            except errors.RefError:
+                return None
+            if following is None:
+                return None
+            ref = following
+        return None
 
     def is_nullable(self, schema: models.Schema | bool) -> bool:
         """True if the schema itself says that null is permitted. It does not follow a ``$ref``."""
