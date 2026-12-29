@@ -1,5 +1,7 @@
 # Tasks: cicerone 0.5.0 (`cicerone-next`)
 
+> [SPEC-rewrite.md](../specs/SPEC-rewrite.md) proposes to replace this work with a complete rewrite. If it is approved, do not start more tasks from here.
+
 Plan: [tasks/plan.md](plan.md). Spec: [specs/SPEC-cicerone-next.md](../specs/SPEC-cicerone-next.md).
 
 Standard checks for every task (referred to below as **checks**):

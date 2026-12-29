@@ -1,5 +1,7 @@
 # Spec: cicerone 0.5.0 (`cicerone-next`)
 
+> [SPEC-rewrite.md](SPEC-rewrite.md) proposes to replace this work with a complete rewrite. If it is approved, do not start more tasks from here.
+
 Status: approved 21 October 2026. Target release: cicerone 0.5.0, then the clientele release that drops `cicerone_compat.py`. Plan: [tasks/plan.md](../tasks/plan.md). Tasks: [tasks/todo.md](../tasks/todo.md).
 
 Supersedes the planned `SPEC-cicerone-oas32.md` in clientele's `specs/capability-map.md`.

@@ -1,5 +1,7 @@
 # Implementation Plan: cicerone 0.5.0 (`cicerone-next`)
 
+> [SPEC-rewrite.md](../specs/SPEC-rewrite.md) proposes to replace this work with a complete rewrite. If it is approved, do not start more tasks from here.
+
 Status: approved 21 October 2026. Next: Checkpoint 1, then Task 6.
 
 Spec: [specs/SPEC-cicerone-next.md](../specs/SPEC-cicerone-next.md) (approved 21 October 2026). Tasks: [tasks/todo.md](todo.md).
