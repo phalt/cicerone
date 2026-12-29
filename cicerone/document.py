@@ -117,7 +117,7 @@ class OpenAPI(models.Node):
             # Fields next to a $ref come first, because they are closer to the path
             target = self._follow(item)
             items = [item] if target is item else [item, target]
-            shared = [parameter for each in items for parameter in each.parameters]
+            shared = [parameter for each in reversed(items) for parameter in each.parameters]
             servers = next((each.servers for each in items if each.servers), self.servers)
             done = set()
             for method, operation in [pair for each in items for pair in each.operations.items()]:
@@ -125,9 +125,9 @@ class OpenAPI(models.Node):
                     continue
                 done.add(method)
                 parameters: dict[tuple[str, str], models.Parameter] = {}
-                for parameter in map(self._follow, [*operation.parameters, *shared]):
+                for parameter in map(self._follow, [*shared, *operation.parameters]):
                     # A reference with no target has no name. Its text keeps it separate from others.
-                    parameters.setdefault((parameter.name or f"{parameter.ref}", parameter.in_), parameter)
+                    parameters[parameter.name or f"{parameter.ref}", parameter.in_] = parameter
                 yield Endpoint(
                     path=path,
                     method=method,

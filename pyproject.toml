@@ -1,6 +1,6 @@
 [project]
 name = "cicerone"
-version = "0.5.0"
+version = "1.0.0"
 description = "Turn an OpenAPI 3 document into nested Pydantic objects"
 authors = [{ name = "Paul Hallett", email = "paulandrewhallett@gmail.com" }]
 license = { text = "MIT" }

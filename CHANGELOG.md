@@ -1,8 +1,8 @@
 # Change log
 
-## 0.5.0
+## 1.0.0
 
-This is a complete rewrite. All names changed. 0.4.0 was never released, so this list compares with 0.3.0.
+This is a complete rewrite. All names changed. 0.4.0 and 0.5.0 were never released, so this list compares with 0.3.0.
 
 ### New
 
@@ -25,7 +25,7 @@ This is a complete rewrite. All names changed. 0.4.0 was never released, so this
 
 ### From 0.3.0
 
-| 0.3.0 | 0.5.0 |
+| 0.3.0 | 1.0.0 |
 | --- | --- |
 | `from cicerone import parse` | `import cicerone` |
 | `parse_spec_from_file`, `parse_spec_from_url`, `parse_spec_from_dict` | `parse_file`, `parse_url`, `parse_dict` |

@@ -373,7 +373,7 @@ class Operation(Node):
     servers: list[Server] = Field(default_factory=list)
 
 
-METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace", "query")
+METHODS = ("get", "post", "put", "patch", "delete", "options", "head", "trace", "query")
 
 
 class PathItem(Referenceable):

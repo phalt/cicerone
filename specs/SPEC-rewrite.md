@@ -1,6 +1,6 @@
 # Spec: rewrite Cicerone from first principles
 
-Status: built on 29 December 2026, after Paul started it with "autopilot". Not released. [Changes during the build](#changes-during-the-build) wins over the text before it.
+Status: built on 29 December 2026, after Paul started it with "autopilot". It becomes release 1.0. [Changes during the build](#changes-during-the-build) wins over the text before it.
 
 Replaces `specs/SPEC-cicerone-next.md` and `tasks/`, which are in the git history. That work changed the old code in 37 steps, and 5 are done. This spec deletes the old code. It keeps the facts and the tests that the earlier work produced.
 
@@ -237,3 +237,23 @@ Step 5 runs against a Cicerone branch. A mistake in the methods then shows befor
 - In the prototype, an absent list is `None`. The spec asks for an empty list.
 - Memory use was not measured.
 - Nobody has run Clientele on the new models.
+
+## Changes during the build
+
+| The spec said | What was built | Why |
+| --- | --- | --- |
+| Release 0.5.0 | Release 1.0.0 | Paul's decision on 29 December 2026: it completely replaces the old library |
+| The full collections run each week | They are also a verification skill, `.claude/skills/verify-cicerone` | Paul asked for it. An agent or a person runs it after each change to the package. |
+| 1,000 lines in total | About 1,200 | The models have one line for each of 464 OpenAPI fields. The repair and the local files needed more than the prototype had. |
+| `refs.py` has pointers, `resolve` and local files | `document.py` (the root and its methods), `pointers.py`, `repair.py` and `files.py` | `files.py` and `parse.py` both repair, and one file would import itself |
+| `spec.problems` has what recovery removed | It also has references with no target | A reader of the list wants both |
+| Each untyped key is on a reviewed list | A key fails the check when 3 or more providers have it | Most of these keys are a typing mistake in one document, and a list of them tells nobody anything |
+| Every `$ref` resolves, or is on a reviewed list | The script looks for the target in the source without Cicerone. A target that is not there needs no entry. | Some documents refer to things that they do not have |
+| Step 4 waits for Clientele 4.1, and the saved output is in CI | The two versions were compared with a script on 226 documents. Clientele's tests cover each row of the table. | 4.1 is only a spec at this time. Saved output of 226 clients is a large diff to review at each change of a template. |
+
+Answers to "Not proven yet":
+
+- Clientele runs on the new models. 201 of 226 generated clients are the same, byte for byte. The other 25 are different because of a "wrong today" row, or because the order of two content types was random before.
+- `deref`, `operations()` and local files are built, and have tests.
+- An absent list is an empty list.
+- Memory use was still not measured.
