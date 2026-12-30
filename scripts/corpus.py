@@ -1,7 +1,8 @@
 """Check cicerone against thousands of public OpenAPI documents.
 
     uv run python scripts/corpus.py                 # everything, a few minutes
-    uv run python scripts/corpus.py --limit 300     # a fixed sample, for pull requests
+    uv run python scripts/corpus.py --limit 300     # a fixed sample, for a first check
+    uv run python scripts/corpus.py --download      # only download, for the cache in CI
 
 The expected result never comes from cicerone. It is the source document.
 
@@ -183,7 +184,10 @@ def fetch(cache: pathlib.Path, limit: int | None) -> list[tuple[str, pathlib.Pat
             git("init", "-q", cwd=repository)
             git("remote", "add", "origin", url, cwd=repository)
         git("config", "core.quotePath", "false", cwd=repository)
-        git("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", commit, cwd=repository)
+        # The commit is in this file after a fetch. A cached copy needs no network.
+        fetched = repository / ".git" / "FETCH_HEAD"
+        if not fetched.exists() or commit not in fetched.read_text(encoding="utf-8"):
+            git("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", commit, cwd=repository)
         listed = git("ls-tree", "-r", "-z", "--name-only", commit, cwd=repository).split("\0")
         prefix, _, filename = pathspec.partition("*")
         names = sorted(
@@ -213,12 +217,15 @@ def main() -> int:
     parser.add_argument("--limit", type=int, help="check a fixed sample of this many documents")
     parser.add_argument("--cache", type=pathlib.Path, default=pathlib.Path("/tmp/cicerone-corpus"))
     parser.add_argument("--damaged", type=int, default=2, help="damaged copies of each document")
-    parser.add_argument("--badge", type=pathlib.Path, help="write a shields.io badge to this file")
+    parser.add_argument("--download", action="store_true", help="download the documents and stop")
     parser.add_argument("--show", type=int, default=20, help="how many failures to print")
     args = parser.parse_args()
 
     exceptions = tomllib.loads(EXCEPTIONS.read_text(encoding="utf-8"))
     files = fetch(args.cache, args.limit)
+    if args.download:
+        print(f"{len(files)} documents in {args.cache}")
+        return 0
     # Damaged copies of the largest documents take minutes and find nothing new
     jobs = [(name, str(path), args.damaged if path.stat().st_size < 300_000 else 0) for name, path in files]
     jobs.sort(key=lambda job: -pathlib.Path(job[1]).stat().st_size)
@@ -261,10 +268,6 @@ def main() -> int:
         f"{sum(r.damaged for r in readable)} damaged copies, "
         f"{sum(r.damaged_root for r in readable)} refused because of a broken root"
     )
-    if args.badge:
-        color = "brightgreen" if not failures else "red"
-        badge = {"schemaVersion": 1, "label": "compatibility", "message": f"{share:.2f}%", "color": color}
-        args.badge.write_text(json.dumps(badge) + "\n", encoding="utf-8")
     print(f"{len(failures)} failures")
     for failure in sorted(failures)[: args.show]:
         print(f"  {failure}")

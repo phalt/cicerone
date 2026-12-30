@@ -84,7 +84,7 @@ You can also run the checks on public OpenAPI documents. The first run downloads
 
 ```sh
 uv run python scripts/corpus.py --limit 300   # about a minute
-make test-corpus                              # all of them
+make test-corpus                              # all of them, as each pull request does
 ```
 
 The expected result is the source document. Never write expected output with cicerone.

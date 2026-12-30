@@ -243,7 +243,7 @@ Step 5 runs against a Cicerone branch. A mistake in the methods then shows befor
 | The spec said | What was built | Why |
 | --- | --- | --- |
 | Release 0.5.0 | Release 1.0.0 | Paul's decision on 29 December 2026: it completely replaces the old library |
-| The full collections run each week | They are also a verification skill, `.claude/skills/verify-cicerone` | Paul asked for it. An agent or a person runs it after each change to the package. |
+| The full collections run each week | They run on each pull request that changes the code, and there is no sample in CI. They are also a verification skill, `.claude/skills/verify-cicerone` | Paul asked for both. The documents are cached, so the long download happens once. |
 | 1,000 lines in total | About 1,350 | The models have one line for each of 464 OpenAPI fields. The repair and the local files needed more than the prototype had. |
 | `refs.py` has pointers, `resolve` and local files | `document.py` (the root and its methods), `pointers.py`, `repair.py` and `files.py` | `files.py` and `parse.py` both repair, and one file would import itself |
 | `spec.problems` has what recovery removed | It also has references with no target, and required fields that are missing | A reader of the list wants all of them |
