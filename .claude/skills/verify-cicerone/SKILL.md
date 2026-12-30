@@ -17,7 +17,7 @@ uv run python scripts/corpus.py                   # every document
 
 Run all three for a change to `cicerone/`. Run the last one after your last edit, not after each edit.
 
-The first run downloads the documents to `/tmp/cicerone-corpus`, which takes much longer than the check. Run it in the background. Later runs use the same files, and take about 8 minutes on 4 cores. Each pull request that changes the code also checks every document, in `.github/workflows/documents.yml`. The commits of both collections are pinned, so a new failure comes from your change.
+The first run downloads the documents to `/tmp/cicerone-corpus`, which takes about 4 minutes. The check takes about 8 minutes on 4 cores, so run it in the background. Later runs use the same files. Each pull request that changes the code also checks every document, in `.github/workflows/documents.yml`. The commits of both collections are pinned, so a new failure comes from your change.
 
 ## What it proves
 

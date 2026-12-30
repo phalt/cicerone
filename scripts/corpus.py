@@ -170,8 +170,8 @@ def check(job: tuple[str, str, int]) -> Result:
     return result
 
 
-def git(*args: str, cwd: pathlib.Path) -> str:
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+def git(*args: str, cwd: pathlib.Path, stdin: str = "") -> str:
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True, input=stdin).stdout
 
 
 def fetch(cache: pathlib.Path, limit: int | None) -> list[tuple[str, pathlib.Path]]:
@@ -188,17 +188,26 @@ def fetch(cache: pathlib.Path, limit: int | None) -> list[tuple[str, pathlib.Pat
         fetched = repository / ".git" / "FETCH_HEAD"
         if not fetched.exists() or commit not in fetched.read_text(encoding="utf-8"):
             git("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", commit, cwd=repository)
-        listed = git("ls-tree", "-r", "-z", "--name-only", commit, cwd=repository).split("\0")
+        # Each entry is "mode type hash<tab>name"
+        entries = [entry.partition("\t") for entry in git("ls-tree", "-r", "-z", commit, cwd=repository).split("\0")]
+        hashes = {name: entry.split()[-1] for entry, _, name in entries if name}
         prefix, _, filename = pathspec.partition("*")
         names = sorted(
             name
-            for name in listed
+            for name in hashes
             # Jentic also has a copy of APIs.guru
             if name.startswith(prefix) and name.endswith(filename) and "apis.guru" not in name
         )
         if limit is not None:
             names = sorted(random.Random(0).sample(names, min(limit // len(SOURCES), len(names))))
         missing = [name for name in names if not (repository / name).exists()]
+        # git marks an object that it does not have with "?"
+        objects = git("rev-list", "--objects", "--missing=print", commit, cwd=repository).split() if missing else []
+        blobs = "\n".join({hashes[name] for name in missing} & {each[1:] for each in objects if each[0] == "?"})
+        if blobs:
+            # Without this, checkout sends one request for each file
+            options = "-q", "--no-tags", "--no-write-fetch-head", "--filter=blob:none", "--stdin"
+            git("-c", "fetch.negotiationAlgorithm=noop", "fetch", *options, "origin", cwd=repository, stdin=blobs)
         for start in range(0, len(missing), 500):
             git(
                 "checkout",

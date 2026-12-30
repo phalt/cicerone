@@ -22,14 +22,13 @@ permissions:
   contents: read
 
 concurrency:
-  # One run at a time for a branch. The first download is long, so let it finish.
   group: documents-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   documents:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
