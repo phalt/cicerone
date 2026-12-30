@@ -46,7 +46,7 @@ GitHub Actions checks 10,129 public documents on each pull request that changes 
 |---|---|
 | `to_dict()` returns the exact source after a parse | 10,117 of 10,117 |
 | `deref()` returns a typed object for each `$ref` with a correct target | 2,653,976 references |
-| A copy with wrong values in random places keeps all its data, or raises a Cicerone error | 8,661 copies |
+| A copy with wrong values in random places keeps all its data, or raises a Cicerone error | 17,322 copies |
 
 The other 12 documents raise an error. They have invalid YAML, a missing or wrong required field such as `info.version`, or no OpenAPI 3 version. [This file](https://github.com/phalt/cicerone/blob/main/scripts/corpus_exceptions.toml) gives the reason for each one.
 
