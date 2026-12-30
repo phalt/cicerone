@@ -1,107 +1,86 @@
-# 📜 Cicerone
+# Cicerone
 
-## Turn OpenAPI schemas into Pydantic models
+**Battle-tested against 10,000 real-world OpenAPI documents.**
+
+Cicerone turns an OpenAPI 3 document into nested, typed Pydantic objects. `to_dict()` returns the original document.
 
 [![Package version](https://img.shields.io/pypi/v/cicerone?color=%2334D058&label=latest%20version)](https://pypi.org/project/cicerone)
-[![codecov](https://codecov.io/github/phalt/cicerone/graph/badge.svg?token=BAQE27Z4Y7)](https://codecov.io/github/phalt/cicerone)
+![Python versions](https://img.shields.io/badge/python-3.11+-blue)
 ![PyPI - License](https://img.shields.io/pypi/l/cicerone)
-![OpenAPI Compatibility](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/phalt/cicerone/main/.github/compatibility.json)
+[![10,000 OpenAPI documents](https://github.com/phalt/cicerone/actions/workflows/documents.yml/badge.svg?branch=main)](https://github.com/phalt/cicerone/actions/workflows/documents.yml)
+[![codecov](https://codecov.io/github/phalt/cicerone/graph/badge.svg?token=BAQE27Z4Y7)](https://codecov.io/github/phalt/cicerone)
 
-Cicerone parses OpenAPI schemas into Pydantic models for introspection and traversal.
-
-It's fast, minimal, fully typed, and pythonic.
-
-## Features
-
-- **Tested at scale**: We run tests against 4000+ real schemas from [APIs.guru OpenAPI Directory](https://github.com/APIs-guru/openapi-directory).
-- **Pydantic models**: All models are type-safe.
-- **Multiple input formats**: Files, URLs, or in-memory data.
-- **OpenAPI 3.x support**: Works with OpenAPI 3.0 and 3.1 specifications, including native handling of 3.1 type arrays (`Schema.is_nullable`, `Schema.primary_type`).
-- **Minimal dependencies**: Just Pydantic and pyyaml. Everything else is stdlib.
-- **Simple API**: Easy to use, hard to misuse.
-- **Modern Python**: Fully typed with 100% test coverage.
-
-## Installation
-
-### pip
+## Install
 
 ```sh
-pip install cicerone
+uv add "cicerone[yaml]"
 ```
 
-### uv
+Or use `pip install "cicerone[yaml]"`. Pydantic is the only dependency. The `yaml` extra adds PyYAML, so leave it out if you read only JSON.
 
-```sh
-uv add cicerone
-```
-
-## Quick Start
-
-### Parsing Specifications
+## Example
 
 ```python
-from cicerone import parse as cicerone_parse
+import cicerone
 
-# From a file
-file_spec = cicerone_parse.parse_spec_from_file("openapi.yaml")
+spec = cicerone.parse_file("openapi.yaml")
 
-# From a URL
-url_spec = cicerone_parse.parse_spec_from_url("https://api.example.com/openapi.json")
+user = spec.components.schemas["User"]
+print(user.required)  # => ['id', 'username', 'email']
+print(user.properties["email"].format)  # => email
 
-# From a dictionary
-dict_spec = cicerone_parse.parse_spec_from_dict({"openapi": "3.0.0", ...})
-
-# From JSON string
-json_spec = cicerone_parse.parse_spec_from_json('{"openapi": "3.0.0", ...}')
-
-# From YAML string
-yaml_spec = cicerone_parse.parse_spec_from_yaml('openapi: "3.0.0"\n...')
+for endpoint in spec.operations():
+    print(endpoint.method, endpoint.path, endpoint.operation.operation_id)
+# => GET /users listUsers
+# => POST /users createUser
+# => GET /users/{userId} getUser
 ```
 
-### Exploring the schema
+Cicerone reads OpenAPI 3.0, 3.1 and 3.2. Each field in those specifications is a typed Python attribute, and so is each keyword of JSON Schema 2020-12.
+
+## Tests on public documents
+
+GitHub Actions checks 10,129 public documents on each pull request that changes the code. They come from [APIs.guru](https://github.com/APIs-guru/openapi-directory) and [Jentic](https://github.com/jentic/jentic-public-apis):
+
+| Check | Result |
+|---|---|
+| `to_dict()` returns the exact source after a parse | 10,117 of 10,117 |
+| `deref()` returns a typed object for each `$ref` with a correct target | 2,653,976 references |
+| A copy with wrong values in random places keeps all its data, or raises a Cicerone error | 17,322 copies |
+
+The other 12 documents raise an error. They have invalid YAML, a missing or wrong required field such as `info.version`, or no OpenAPI 3 version. [This file](https://github.com/phalt/cicerone/blob/main/scripts/corpus_exceptions.toml) gives the reason for each one.
+
+## Follow a reference
+
+Cicerone keeps each `$ref` as it is, so you can read the name of its target. `deref()` returns the target:
 
 ```python
-from cicerone import parse as cicerone_parse
-
-spec = cicerone_parse.parse_spec_from_file('tests/fixtures/petstore_openapi3.yaml')
-
-print("OpenAPISpec:", spec)
->>> OpenAPISpec: <OpenAPISpec: 'Test API' v3.0.0, 2 paths, 2 schemas>
-
-print("Paths:", spec.paths)
->>> Paths: <Paths: 2 paths, 3 operations [/users, /users/{userId}]>
-
-print("PathItem:", spec.paths["/users"])
->>> PathItem: <PathItem: /users [GET, POST]>
-
-print("Operation:", spec.operation_by_operation_id("listUsers"))
->>> Operation: <Operation: GET /users, id=listUsers, 'List all users', tags=['users']>
-
-print("Components:", spec.components)
->>> Components: <Components: 2 schemas [User, Error]>
-
-print("Schema:", spec.components.get_schema("User"))
->>> Schema: <Schema: type=object, 5 properties, required=['id', 'username', 'email']>
-
-user = spec.components.get_schema("User")
-print(f"User properties: {list(user.properties.keys())}")
->>> User properties: ['id', 'username', 'email', 'age', 'roles']
+users = spec.paths["/users"].get.responses["200"].content["application/json"].schema_
+print(users.items.ref)  # => #/components/schemas/User
+print(spec.deref(users.items) is user)  # => True
 ```
 
-### Resolving References
+## Find mistakes in a document
 
-Resolve `$ref` references to their typed objects:
+`problems` lists each mistake that Cicerone finds, with its location. You can still read the rest of the document:
 
 ```python
-from cicerone import parse as cicerone_parse
+data = {
+    "openapi": "3.1.0",
+    "info": {"title": "Shop", "version": "1"},
+    "components": {"schemas": {"Order": {"title": "Order", "required": True}}},
+}
+shop = cicerone.parse_dict(data)
 
-spec = cicerone_parse.parse_spec_from_file('tests/fixtures/petstore_openapi3.yaml')
-
-# Resolve a reference to get a typed Schema object
-# follow_nested=True will recursively resolve all nested $refs
-user_schema = spec.resolve_reference('#/components/schemas/User', follow_nested=True)
-print(f"User schema type: {user_schema.type}")
->>> User schema type: object
-print(f"Required fields: {user_schema.required}")
->>> Required fields: ['id', 'username', 'email']
+print(shop.problems[0])  # => #/components/schemas/Order/required: Input should be a valid list
+print(shop.components.schemas["Order"].title)  # => Order
+print(shop.to_dict() == data)  # => True
 ```
+
+With `strict=True`, a document that has mistakes raises a `ParseError`.
+
+## Documentation
+
+Read [the guide](https://phalt.github.io/cicerone/guide/).
+
+[Clientele](https://github.com/phalt/clientele) uses Cicerone to generate typed API clients.

@@ -59,9 +59,9 @@ jobs:
           token: ${{secrets.CODECOV_TOKEN}}
 
   clientele-smoke:
-    # Generate and import a clientele client for every clientele fixture using
-    # this cicerone. Informational until the release gate (tasks/todo.md Task 36)
-    # makes it blocking.
+    # Generate and import a clientele client for every clientele fixture, with this
+    # cicerone. It fails until clientele's main branch uses cicerone 1.0, so it does
+    # not block. Remove continue-on-error then.
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:

@@ -63,6 +63,6 @@ def test_every_allowlist_entry_has_a_reason() -> None:
     for section in ("fields", "examples"):
         for key, reason in checks.allowlist(section).items():
             assert reason.strip(), f"[{section}] {key} needs a reason"
-            assert reason.startswith(checks.PERMANENT_PREFIXES) or "(Task " in reason, (
-                f"[{section}] {key}: reason must name the closing task or start with 'by design:' / 'erratum:'"
+            assert reason.startswith(checks.PERMANENT_PREFIXES), (
+                f"[{section}] {key}: start with 'by design:' or 'erratum:'"
             )

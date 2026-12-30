@@ -12,11 +12,10 @@ import typing
 import pydantic
 
 import cicerone
-from cicerone.spec import path_item as spec_path_item
 
 # Objects with a model class whose wire field names come from model aliases
 MODELS: dict[str, type[pydantic.BaseModel] | None] = {
-    "OpenAPI Object": cicerone.OpenAPISpec,
+    "OpenAPI Object": cicerone.OpenAPI,
     "Info Object": cicerone.Info,
     "Contact Object": cicerone.Contact,
     "License Object": cicerone.License,
@@ -37,27 +36,26 @@ MODELS: dict[str, type[pydantic.BaseModel] | None] = {
     "Link Object": cicerone.Link,
     "Header Object": cicerone.Header,
     "Tag Object": cicerone.Tag,
-    "Reference Object": cicerone.Reference,
+    "Reference Object": None,
     "Schema Object": cicerone.Schema,
     "Discriminator Object": cicerone.Discriminator,
     "Security Scheme Object": cicerone.SecurityScheme,
     "OAuth Flows Object": cicerone.OAuthFlows,
     "OAuth Flow Object": cicerone.OAuthFlow,
-    # Not modelled yet (spec Task 15 adds it)
-    "XML Object": None,
-    # Plain maps in cicerone by design: Operation.responses is dict[str, Response]
-    # and security requirements are dict[str, list[str]]
-    "Responses Object": None,
+    "XML Object": cicerone.XML,
+    "Responses Object": cicerone.Responses,
+    # dict[str, list[str]]
     "Security Requirement Object": None,
 }
 
 # Fields covered by something other than a same-named model field. Each entry
 # says what covers it; keep this list short and justified.
 COVERED_ELSEWHERE: dict[tuple[str, str], str] = {
-    ("OpenAPI Object", "openapi"): "OpenAPISpec.version",
-    ("Reference Object", "$ref"): "Reference.ref (validator accepts $ref)",
-    ("Responses Object", "default"): "Operation.responses key 'default'",
-    **{("Path Item Object", method): "PathItem.operations" for method in spec_path_item.HTTP_METHODS},
+    ("Responses Object", "default"): 'responses["default"]',
+    # Every object that can be a reference has these fields itself
+    ("Reference Object", "$ref"): "Referenceable.ref",
+    ("Reference Object", "summary"): "the summary of the object",
+    ("Reference Object", "description"): "the description of the object",
 }
 
 
@@ -108,35 +106,20 @@ CONTAINER_KEYS: dict[str, tuple[str, Container]] = {
     "securitySchemes": ("Security Scheme Object", "many"),
 }
 
-# How to build each object from an example fragment. Objects missing here have
-# no way to be parsed on their own yet.
-BUILDERS: dict[str, typing.Callable[[typing.Any], object]] = {
-    "Info Object": cicerone.Info.from_dict,
-    "Contact Object": cicerone.Contact.from_dict,
-    "License Object": cicerone.License.from_dict,
-    "Server Object": cicerone.Server.from_dict,
-    "Server Variable Object": cicerone.ServerVariable.from_dict,
-    "Components Object": lambda data: cicerone.Components.from_spec({"components": data}),
-    "Paths Object": cicerone.Paths.from_dict,
-    "Path Item Object": lambda data: cicerone.PathItem.from_dict("/example", data),
-    "Operation Object": lambda data: cicerone.Operation.from_dict("GET", "/example", data),
-    "External Documentation Object": cicerone.ExternalDocumentation.from_dict,
-    "Parameter Object": cicerone.Parameter.from_dict,
-    "Request Body Object": cicerone.RequestBody.from_dict,
-    "Media Type Object": cicerone.MediaType.from_dict,
-    "Encoding Object": cicerone.Encoding.from_dict,
-    "Responses Object": lambda data: {status: cicerone.Response.from_dict(body) for status, body in data.items()},
-    "Response Object": cicerone.Response.from_dict,
-    "Callback Object": cicerone.Callback.from_dict,
-    "Example Object": cicerone.Example.from_dict,
-    "Link Object": cicerone.Link.from_dict,
-    "Header Object": cicerone.Header.from_dict,
-    "Tag Object": cicerone.Tag.from_dict,
-    "Reference Object": cicerone.Reference.from_dict,
-    "Schema Object": cicerone.Schema.from_dict,
-    "Discriminator Object": cicerone.Discriminator.from_dict,
-    "Security Scheme Object": cicerone.SecurityScheme.from_dict,
-    "OAuth Flows Object": cicerone.OAuthFlows.from_dict,
-    "OAuth Flow Object": cicerone.OAuthFlow.from_dict,
-    "Security Requirement Object": _SECURITY_REQUIREMENT.validate_python,
-}
+
+def parse(object_name: str, data: typing.Any) -> str | None:
+    """Why data is not a valid object that gives back its source, or None if it is."""
+    if object_name == "OpenAPI Object":
+        spec = cicerone.parse_dict(data)
+        # The examples of `$self` refer to other documents, and to anchors
+        if wrong := [each for each in spec.problems if "does not load" not in each.message]:
+            return str(wrong[0])
+        result = spec.to_dict()
+    elif model := MODELS[object_name]:
+        result = typing.cast("cicerone.Node", model.model_validate(data)).to_dict()
+    elif object_name == "Security Requirement Object":
+        result = _SECURITY_REQUIREMENT.validate_python(data)
+    else:
+        # A reference is valid in the place of many objects. A schema is one of them.
+        result = cicerone.Schema.model_validate(data).to_dict()
+    return None if result == data else "does not give back its source"

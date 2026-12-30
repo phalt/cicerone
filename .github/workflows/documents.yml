@@ -1,0 +1,60 @@
+# The name is the text of the badge in README.md
+name: 10,000 OpenAPI documents
+
+on:
+  pull_request:
+    paths: &paths
+      - "cicerone/**"
+      - "scripts/corpus*"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/documents.yml"
+  push:
+    # Pull requests can use a cache that main made
+    branches: [main]
+    paths: *paths
+  schedule:
+    # GitHub deletes a cache that nothing used for 7 days
+    - cron: "0 0 * * 1,4"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: documents-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  documents:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - run: uv sync --frozen
+      # The git data is about 180 MB, and has all the documents. The files are 2.3 GB.
+      # The commits of the collections are in corpus.py, so a new commit makes a new cache.
+      - name: Restore the documents
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: /tmp/cicerone-corpus/*/.git
+          key: documents-${{ hashFiles('scripts/corpus.py') }}
+          restore-keys: documents-
+      - name: Download the documents that are missing
+        run: uv run python scripts/corpus.py --download
+      - name: Save the documents
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: /tmp/cicerone-corpus/*/.git
+          key: documents-${{ hashFiles('scripts/corpus.py') }}
+      - name: Check every document
+        run: uv run python scripts/corpus.py

@@ -6,15 +6,12 @@ import json
 import tomllib
 import typing
 
-import yaml
-
-import cicerone
+from cicerone import yaml
 
 from . import models, oai_tables
 
 ALLOWLIST = oai_tables.FIXTURES / "allowlist.toml"
 
-# Allowlist entries that can never pass, as opposed to gaps a task will close
 PERMANENT_PREFIXES = ("by design:", "erratum:")
 
 
@@ -41,7 +38,7 @@ _MAP_OBJECTS = frozenset({"Paths Object", "Responses Object", "Callback Object",
 
 def _load(example: oai_tables.Example) -> typing.Any:
     if example.language == "yaml":
-        return yaml.safe_load(example.text)
+        return yaml.load(example.text)
     try:
         return json.loads(example.text)
     except json.JSONDecodeError:
@@ -72,6 +69,11 @@ def _targets(object_name: str | None, data: typing.Any) -> list[tuple[str, typin
 
     Returns None when an example outside any object section is not a document fragment.
     """
+    if isinstance(data, dict) and data and all("/" in key and not key.startswith("/") for key in data):
+        # A map of media types, `application/xml: {...}`
+        return [("Media Type Object", value) for value in data.values()]
+    if object_name == "OAuth Flow Object" and isinstance(data, dict) and "flows" in data:
+        return [("Security Scheme Object", data)]
     is_fragment = isinstance(data, dict) and data and set(data) <= set(models.CONTAINER_KEYS)
     # Outside an object section, a dict of container keys is a partial document
     # (``components:`` plus ``paths:``). Inside one, only a single wrapping key
@@ -110,16 +112,15 @@ def example_failure(example: oai_tables.Example) -> str | None:
         return f"not an OpenAPI object or document fragment (under '{example.heading}')"
 
     for object_name, value in targets:
-        builder = cicerone.parse_spec_from_dict if object_name == "OpenAPI Object" else models.BUILDERS.get(object_name)
-        if builder is None:
-            return f"no way to parse a {object_name} on its own"
         if not isinstance(value, dict):
             return f"{object_name} example is a {type(value).__name__}, not an object"
         try:
-            builder(value)
+            reason = models.parse(object_name, value)
         except Exception as error:
             first_line = str(error).splitlines()[0] if str(error) else ""
             return f"{object_name}: {type(error).__name__}: {first_line}".rstrip(": ")
+        if reason:
+            return f"{object_name}: {reason}"
     return None
 
 
