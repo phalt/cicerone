@@ -2,7 +2,7 @@
 
 **Battle-tested against 10,000 real-world OpenAPI documents.**
 
-Cicerone turns an OpenAPI 3 document into nested, typed Pydantic objects. `to_dict()` gives you the original document back.
+Cicerone turns an OpenAPI 3 document into nested, typed Pydantic objects. `to_dict()` returns the original document.
 
 [![Package version](https://img.shields.io/pypi/v/cicerone?color=%2334D058&label=latest%20version)](https://pypi.org/project/cicerone)
 ![Python versions](https://img.shields.io/badge/python-3.11+-blue)
@@ -36,23 +36,23 @@ for endpoint in spec.operations():
 # => GET /users/{userId} getUser
 ```
 
-Every field has a type, so your editor completes it and your type checker checks it. Cicerone reads OpenAPI 3.0, 3.1 and 3.2, and all keywords of JSON Schema 2020-12.
+Cicerone reads OpenAPI 3.0, 3.1 and 3.2. Each field in those specifications is a typed Python attribute, and so is each keyword of JSON Schema 2020-12.
 
-## Tested on the documents that people publish
+## Tests on public documents
 
-Each pull request that changes the code runs against 10,129 public documents, from [APIs.guru](https://github.com/APIs-guru/openapi-directory) and [Jentic](https://github.com/jentic/jentic-public-apis):
+GitHub Actions checks 10,129 public documents on each pull request that changes the code. They come from [APIs.guru](https://github.com/APIs-guru/openapi-directory) and [Jentic](https://github.com/jentic/jentic-public-apis):
 
 | Check | Result |
 |---|---|
-| Parse, then `to_dict()` gives back the exact source | 10,117 of 10,117 |
-| Each `$ref` with a correct target gives a typed object | 2,653,976 references |
-| Copies with wrong values in random places don't crash it or lose data | 8,661 copies |
+| `to_dict()` returns the exact source after a parse | 10,117 of 10,117 |
+| `deref()` returns a typed object for each `$ref` with a correct target | 2,653,976 references |
+| A copy with wrong values in random places keeps all its data, or raises a Cicerone error | 8,661 copies |
 
-The other 12 documents raise an error: the YAML is broken, a required field such as `info.version` is missing or wrong, or the document is not OpenAPI 3. [Each one is listed](https://github.com/phalt/cicerone/blob/main/scripts/corpus_exceptions.toml) with its reason.
+The other 12 documents raise an error. They have invalid YAML, a missing or wrong required field such as `info.version`, or no OpenAPI 3 version. [This file](https://github.com/phalt/cicerone/blob/main/scripts/corpus_exceptions.toml) gives the reason for each one.
 
 ## Follow a reference
 
-A `$ref` stays in place, so you still see the name. Follow it when you want the object:
+Cicerone keeps each `$ref` as it is, so you can read the name of its target. `deref()` returns the target:
 
 ```python
 users = spec.paths["/users"].get.responses["200"].content["application/json"].schema_
@@ -60,9 +60,9 @@ print(users.items.ref)  # => #/components/schemas/User
 print(spec.deref(users.items) is user)  # => True
 ```
 
-## Real documents have mistakes
+## Find mistakes in a document
 
-Cicerone reports each mistake, and where it is. The rest of the document still works:
+`problems` lists each mistake that Cicerone finds, with its location. You can still read the rest of the document:
 
 ```python
 data = {
@@ -77,7 +77,7 @@ print(shop.components.schemas["Order"].title)  # => Order
 print(shop.to_dict() == data)  # => True
 ```
 
-To refuse such a document, use `strict=True`.
+With `strict=True`, a document that has mistakes raises a `ParseError`.
 
 ## Documentation
 
