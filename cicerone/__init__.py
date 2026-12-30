@@ -1,4 +1,4 @@
-"""Turn an OpenAPI 3 document into nested Pydantic objects, and lose nothing."""
+"""Turn an OpenAPI 3 document into nested Pydantic objects."""
 
 from importlib import metadata as _metadata
 

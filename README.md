@@ -2,7 +2,7 @@
 
 **Battle-tested against 10,000 real-world OpenAPI documents.**
 
-Cicerone turns an OpenAPI 3 document into nested, typed Pydantic objects. It loses nothing.
+Cicerone turns an OpenAPI 3 document into nested, typed Pydantic objects. `to_dict()` gives you the original document back.
 
 [![Package version](https://img.shields.io/pypi/v/cicerone?color=%2334D058&label=latest%20version)](https://pypi.org/project/cicerone)
 ![Python versions](https://img.shields.io/badge/python-3.11+-blue)

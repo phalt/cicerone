@@ -1,4 +1,4 @@
-"""Validate data that can have mistakes, and lose nothing."""
+"""Validate data that can have mistakes. ``restore`` puts the wrong values back in the output."""
 
 from __future__ import annotations
 

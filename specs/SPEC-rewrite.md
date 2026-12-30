@@ -6,7 +6,7 @@ Replaces `specs/SPEC-cicerone-next.md` and `tasks/`, which are in the git histor
 
 ## Goal
 
-Cicerone turns an OpenAPI 3 document into nested Pydantic objects, and loses nothing.
+Cicerone turns an OpenAPI 3 document into nested Pydantic objects. `to_dict()` gives back the original document.
 
 ```python
 import cicerone
