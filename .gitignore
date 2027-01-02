@@ -13,3 +13,6 @@ htmlcov/
 coverage.xml
 site/
 .python-version
+
+# Release logs
+logs/
