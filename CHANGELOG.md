@@ -14,6 +14,7 @@ This is a complete rewrite. All names changed. 0.4.0 and 0.5.0 were never releas
 - `spec.is_nullable()`, `spec.component_name()` and `spec.walk()`.
 - `parse_file` follows references to other files in the same folder.
 - Boolean schemas, such as `additionalProperties: false`.
+- Tuples: `schema.prefix_items` has the schemas in `prefixItems`. Suggested by [@mskrip](https://github.com/mskrip) in [#30](https://github.com/phalt/cicerone/pull/30).
 
 ### Changed
 
