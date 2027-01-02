@@ -142,10 +142,12 @@ def test_reference_below_an_old_json_schema_keyword() -> None:
 
 def test_tuples_with_prefix_items() -> None:
     name, count = {"type": "string"}, {"type": "integer"}
-    pair = {"type": "array", "prefixItems": [name, {"$ref": "#/components/schemas/Count"}], "items": False}
+    pair = {"type": "array", "prefixItems": [name, {"$ref": "#/components/schemas/Count"}, True], "items": False}
     spec = parse(components={"schemas": {"Pair": pair, "Count": count}})
     node = spec.components.schemas["Pair"]
-    assert [spec.deref(item).type for item in node.prefix_items] == ["string", "integer"]
+    assert [spec.deref(item).type for item in node.prefix_items[:2]] == ["string", "integer"]
+    assert node.prefix_items[2] is True
+    assert spec.components.schemas["Count"].prefix_items == []
     assert node.items is False
     assert ("#/components/schemas/Pair/prefixItems/1", node.prefix_items[1]) in list(spec.walk())
     assert spec.to_dict()["components"]["schemas"]["Pair"] == pair
