@@ -14,7 +14,7 @@
         <link rel="prev" href="..">
       
       
-        <link rel="next" href="../models/">
+        <link rel="next" href="../guide/">
       
       
         
@@ -353,95 +353,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../models/" class="md-nav__link">
+      <a href="../guide/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Spec Models
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../parser/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Parser API
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../references/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Working with References
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../compatibility/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Compatibility & Testing
+    Guide
   
 
     
@@ -550,11 +469,14 @@
 
 
 <h1 id="install">🏗️ Install</h1>
+<p>Cicerone needs Python 3.11 or later. Its only dependency is Pydantic 2.12 or later. To read YAML documents too, install the <code>yaml</code> extra, which adds PyYAML.</p>
 <h2 id="with-pip">With pip</h2>
-<div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>cicerone
+<div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>cicerone<span class="w">           </span><span class="c1"># reads JSON</span>
+pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;cicerone[yaml]&quot;</span><span class="w">   </span><span class="c1"># reads JSON and YAML</span>
 </code></pre></div>
 <h2 id="with-uv">With uv</h2>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>add<span class="w"> </span>cicerone
+uv<span class="w"> </span>add<span class="w"> </span><span class="s2">&quot;cicerone[yaml]&quot;</span>
 </code></pre></div>
 
 

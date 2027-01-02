@@ -11,7 +11,7 @@
         <link rel="canonical" href="https://phalt.github.io/cicerone/CHANGELOG/">
       
       
-        <link rel="prev" href="../compatibility/">
+        <link rel="prev" href="../guide/">
       
       
       
@@ -282,95 +282,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../models/" class="md-nav__link">
+      <a href="../guide/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Spec Models
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../parser/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Parser API
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../references/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Working with References
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../compatibility/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Compatibility & Testing
+    Guide
   
 
     
@@ -450,6 +369,67 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#100" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.0.0
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1.0.0">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#new" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        New
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#from-030" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From 0.3.0
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#030" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.3.0
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#020" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -506,6 +486,67 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#100" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.0.0
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1.0.0">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#new" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        New
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#from-030" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From 0.3.0
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#030" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.3.0
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#020" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -548,6 +589,83 @@
 
 
 <h1 id="change-log">Change log</h1>
+<h2 id="100">1.0.0</h2>
+<p>This is a complete rewrite. All names changed. 0.4.0 and 0.5.0 were never released, so this list compares with 0.3.0.</p>
+<h3 id="new">New</h3>
+<ul>
+<li>Every field of OpenAPI 3.0, 3.1 and 3.2 is typed, and every keyword of JSON Schema 2020-12.</li>
+<li><code>spec.to_dict()</code> gives back the document, and it is equal to the source.</li>
+<li><code>spec.problems</code> has the mistakes in a document. One wrong value no longer stops the parse. <code>strict=True</code> raises an error for them.</li>
+<li><code>spec.operations()</code> gives each operation with the parameters, security and servers that apply to it.</li>
+<li><code>spec.deref()</code> and <code>spec.resolve()</code> follow references, chains and deep pointers, and decode <code>~1</code>, <code>~0</code> and <code>%7B</code>.</li>
+<li><code>spec.is_nullable()</code>, <code>spec.component_name()</code> and <code>spec.walk()</code>.</li>
+<li><code>parse_file</code> follows references to other files in the same folder.</li>
+<li>Boolean schemas, such as <code>additionalProperties: false</code>.</li>
+<li>Tuples: <code>schema.prefix_items</code> has the schemas in <code>prefixItems</code>. Suggested by <a href="https://github.com/mskrip">@mskrip</a> in <a href="https://github.com/phalt/cicerone/pull/30">#30</a>.</li>
+</ul>
+<h3 id="changed">Changed</h3>
+<ul>
+<li>PyYAML is optional. Install <code>cicerone[yaml]</code> to read YAML.</li>
+<li>YAML follows the YAML 1.2 rules, as OpenAPI requires. <code>no</code> is text, <code>200:</code> is the key <code>"200"</code>, and <code>version: 1.10</code> stays <code>1.10</code>.</li>
+<li>Swagger 2.0 raises <code>UnsupportedVersionError</code>. It was reported as OpenAPI 3.0.0.</li>
+<li>An operation's parameter replaces the path's parameter with the same <code>name</code> and <code>in</code>. Both were in the list.</li>
+<li>Python 3.11 and Pydantic 2.12 are the oldest versions.</li>
+</ul>
+<h3 id="from-030">From 0.3.0</h3>
+<table>
+<thead>
+<tr>
+<th>0.3.0</th>
+<th>1.0.0</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>from cicerone import parse</code></td>
+<td><code>import cicerone</code></td>
+</tr>
+<tr>
+<td><code>parse_spec_from_file</code>, <code>parse_spec_from_url</code>, <code>parse_spec_from_dict</code></td>
+<td><code>parse_file</code>, <code>parse_url</code>, <code>parse_dict</code></td>
+</tr>
+<tr>
+<td><code>parse_spec_from_json</code>, <code>parse_spec_from_yaml</code></td>
+<td><code>parse_text</code></td>
+</tr>
+<tr>
+<td><code>spec.version</code></td>
+<td><code>spec.openapi</code></td>
+</tr>
+<tr>
+<td><code>spec.raw</code></td>
+<td><code>spec.to_dict()</code></td>
+</tr>
+<tr>
+<td><code>spec.components.get_schema("User")</code></td>
+<td><code>spec.components.schemas["User"]</code></td>
+</tr>
+<tr>
+<td><code>spec.resolve_reference(ref)</code></td>
+<td><code>spec.resolve(ref, cicerone.Schema)</code></td>
+</tr>
+<tr>
+<td><code>spec.operation_by_operation_id("x")</code></td>
+<td><code>next((e.operation for e in spec.operations() if e.operation.operation_id == "x"), None)</code></td>
+</tr>
+<tr>
+<td><code>path_item.operations["get"]</code></td>
+<td><code>path_item.get</code>, or <code>path_item.operations["GET"]</code></td>
+</tr>
+<tr>
+<td><code>schema.model_extra["enum"]</code></td>
+<td><code>schema.enum</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="030">0.3.0</h2>
+<ul>
+<li>Fixed path-level parameters not being merged into operation parameters.</li>
+</ul>
 <h2 id="020">0.2.0</h2>
 <ul>
 <li>Added the OpenAPISpec object model. Traverse OpenAPI specifications as pydantic models - covers 100% of the OpenAPI specification.</li>
