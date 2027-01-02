@@ -64,6 +64,25 @@ if isinstance(schema, cicerone.Schema):
 - `schema.has_default` and `schema.has_const` are true for `default: null` and `const: null` too.
 - `spec.is_nullable(schema)` is one answer for `nullable: true`, a `"null"` type, and a null member in `anyOf` or `oneOf`.
 
+### Tuples
+
+OpenAPI 3.1 and later describe a tuple with `prefixItems`, one schema for each position. `items` is for the values after them, and `False` means that no more are allowed:
+
+```python
+data = {
+    "openapi": "3.1.0",
+    "info": {"title": "Maps", "version": "1"},
+    "components": {
+        "schemas": {"Place": {"type": "array", "prefixItems": [{"type": "string"}, {"type": "integer"}], "items": False}}
+    },
+}
+place = cicerone.parse_dict(data).components.schemas["Place"]
+print([item.type for item in place.prefix_items])  # => ['string', 'integer']
+print(place.items)  # => False
+```
+
+A shorter array is also valid, unless `minItems` is set.
+
 ### Extensions
 
 ```python
